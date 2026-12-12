@@ -396,6 +396,23 @@ function setupIce(CHP, def, gi) {
     const o = add('SunShaft', cx, u.y1 + T - hgt / 2, 3, true); o.setScaleX((u.x1 - u.x0) * 1.15 / 128); o.setScaleY(hgt / 512);
     const glow = add('Soft', cx, cy, 2, true); glow.setColor('255;220;140'); glow.setScale(Math.max(u.x1 - u.x0, u.y1 - u.y0) / 260); glow.setOpacity(45);
     return { u, k, o, glow, cx, cy }; });
+  // ---- Frozen Light v2: snow blocks, slow ice, aurora boosts, blizzard zones
+  G.snowV = []; G.slowV = []; G.aurV = []; G.blizV = []; G.chillK = 0; G.auraK = 0;
+  if (L.snows && L.snows.length) G.snowV = L.snows.map(([i, j], k) => { const o = add('SnowBlock', cc(i), cc(j), 5, false); o.setScale(0.5);
+    const gone = (G.st.snow || '')[k] === '1'; o.setOpacity(gone ? 0 : 255); return { o, i, j, k, gone, pop: 0 }; });
+  for (let j = 0; j < L.h; j++) for (let i = 0; i < L.w; i++) { const t = L.cells[j * L.w + i];
+    if (t === 'I') { const o = add('SlowIce', cc(i), cc(j), 2, false); o.setScale(0.5); const g = add('Soft', cc(i), cc(j), 2, true); g.setColor('120;200;255'); g.setScale(0.22);
+      G.slowV.push({ o, g, i, j, ph: rand(0, 6.28) }); }
+    else if (t === 'V') { const o = add('AuroraBoost', cc(i), cc(j), 3, true); o.setScale(0.5); const o2 = add('AuroraBoost', cc(i), cc(j), 3, true); o2.setScale(0.42); o2.setColor('190;120;255');
+      G.aurV.push({ o, o2, i, j, ph: rand(0, 6.28) }); } }
+  for (const b of (L.blizz || [])) { const mist = [], flakes = [];
+    const nx = Math.max(2, Math.round(b.w / 2.2)), ny = Math.max(2, Math.round(b.h / 2.2));
+    for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const m = add('Mist', b.x0 + (x + 0.5) * (b.x1 - b.x0) / nx, b.y0 + (y + 0.5) * (b.y1 - b.y0) / ny, 26, false);
+      m.setScale(((b.x1 - b.x0) / nx) / 256 * 2.3); m.setColor('226;238;255'); mist.push({ o: m, x: m.getX(), y: m.getY(), ph: rand(0, 6.28) }); }
+    const nf = LIB.lite ? 10 : Math.min(70, Math.round(b.w * b.h * 0.9));
+    for (let q = 0; q < nf; q++) { const f = add('Snowflake', rand(b.x0, b.x1), rand(b.y0, b.y1), 27, true); f.setScale(rand(0.25, 0.55)); flakes.push({ o: f, x: f.getX(), y: f.getY(), v: rand(160, 300), ph: rand(0, 6.28) }); }
+    const edge = add('Soft', (b.x0 + b.x1) / 2, b.y1, 25, true); edge.setScaleX((b.x1 - b.x0) / 256 * 1.2); edge.setScaleY(0.35); edge.setColor('200;225;255');
+    G.blizV.push({ b, mist, flakes, edge }); }
 }
 function iceToast(key, text, dur, color) { if (G.iceFirst[key + G.chapter + ':' + G.level]) return; G.iceFirst[key + G.chapter + ':' + G.level] = 1; showToast(text, dur, color); }
 function rbToast(key, text, dur, color) { if (G.rbFirst[key + G.level] && key !== 'prism') return; G.rbFirst[key + G.level] = 1; showToast(text, dur, color); }
@@ -625,6 +642,22 @@ function handleEvent(e) {
     ring(e.x, e.y, 0.9, c.split(';').map(Number)); flashLight(e.x, e.y, 160, c, 0.7);
     for (const iv of G.iceV) if (iv.l === e.k && iv.mt < 0) iv.mt = -0.15 - 0.04 * (Math.abs(iv.i - L.lanterns[e.k].i) + Math.abs(iv.j - L.lanterns[e.k].j)) * 0;
     G.shake = Math.max(G.shake, 2); G.flash = Math.max(G.flash, 0.1); G.log.push('lantern ' + e.k); showToast('LANTERN LIT!', 1.1, c);
+  } else if (e.type === 'snowbreak') {   // a snow block bursts: chunks, frost sparkles, a poof and a light shake
+    const sv = G.snowV[e.k]; if (sv) { sv.gone = true; sv.pop = 1; }
+    const n = LIB.lite ? 8 : 18;
+    for (let q = 0; q < n; q++) { const a = rand(0, 6.28), v = rand(90, 330); part('SnowChunk', e.x + rand(-10, 10), e.y + rand(-10, 10), { normal: true, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, life: rand(0.45, 0.8), s0: rand(0.35, 0.7), s1: 0.1, drag: 1.6, spin: rand(-400, 400), z: 28 }); }
+    for (let q = 0; q < (LIB.lite ? 6 : 16); q++) { const a = rand(0, 6.28), v = rand(60, 260); part('Spark', e.x, e.y, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.3, 0.6), s0: rand(0.25, 0.5), s1: 0, drag: 3, color: q % 2 ? '200;235;255' : '255;255;255', z: 28 }); }
+    for (let q = 0; q < 5; q++) part('Soft', e.x + rand(-16, 16), e.y + rand(-16, 16), { normal: true, vx: rand(-50, 50), vy: rand(-50, 30), life: rand(0.4, 0.7), s0: 0.18, s1: 0.42, drag: 2, color: '255;255;255', a0: 210, z: 27 });
+    ring(e.x, e.y, 1.0, [220, 240, 255]); G.shake = Math.max(G.shake, 4); G.flash = Math.max(G.flash, 0.08); G.log.push('snowbreak ' + e.k);
+  } else if (e.type === 'clink') {       // chilled: the snow holds, crisp frost clink
+    for (let q = 0; q < 8; q++) { const a = rand(0, 6.28), v = rand(40, 140); part('IceShard', e.x, e.y, { normal: true, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.35, s0: 0.3, s1: 0.05, drag: 3, spin: rand(-300, 300), z: 28 }); }
+    ring(e.x, e.y, 0.6, [150, 215, 255]); G.shake = Math.max(G.shake, 2); G.log.push('clink ' + e.k);
+    if (!G.clinkToast || G.time - G.clinkToast > 3) { G.clinkToast = G.time; showToast('TOO COLD TO BREAK SNOW!', 1.1, '150;215;255'); }
+  } else if (e.type === 'chill') {       // slow ice chills the photon
+    ring(e.x, e.y, 0.8, [140, 210, 255]); G.log.push('chill');
+  } else if (e.type === 'aurora') {      // aurora boost: thaw + surge
+    for (let q = 0; q < 18; q++) { const a = rand(0, 6.28), v = rand(80, 280); part('Spark', e.x, e.y, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.35, 0.7), s0: rand(0.3, 0.6), s1: 0, drag: 2.5, color: q % 2 ? '120;255;190' : '200;140;255', z: 28 }); }
+    ring(e.x, e.y, 1.3, [120, 255, 190]); G.flash = Math.max(G.flash, 0.1); G.log.push('aurora');
   } else if (e.type === 'smash') {     // big light smashes a glacier: the whole glacier shatters
     for (const gv of G.glacV) if (gv.k === e.k && gv.o.getOpacity() > 0) { gv.o.setOpacity(0);
       for (let q = 0; q < 7; q++) { const a = rand(0, 6.28), v = rand(120, 420); part('IceShard', cc(gv.i) + rand(-14, 14), cc(gv.j) + rand(-14, 14), { normal: true, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, grav: 900, life: rand(0.6, 1.1), s0: rand(0.4, 0.7), s1: 0.2, drag: 0.6, a0: 255, spin: rand(-400, 400), z: 22 }); } }
@@ -1190,6 +1223,34 @@ if (G.pins && G.pins.length) {
     const tw = 0.75 + 0.25 * Math.sin(d.ph * d.tw);
     d.o.setPosition(x, y); d.o.setScale(d.s / czoom * 0.9); d.o.setOpacity(d.a * tw);
   }
+}
+if (G.ice && G.snowV) {   // Frozen Light v2 visuals
+  for (const sv of G.snowV) { const gone = (st.snow || '')[sv.k] === '1';
+    if (gone && !sv.gone) sv.gone = true;
+    if (!gone && sv.gone) { sv.gone = false; }            // respawn / retry restored the block
+    if (sv.gone) { sv.o.setOpacity(0); continue; }
+    sv.o.setOpacity(255); sv.o.setScale(0.5 * (1 + 0.015 * Math.sin(G.time * 2 + sv.k))); }
+  for (const iv of G.slowV) { iv.ph += rdt; iv.o.setOpacity(215 + 35 * Math.sin(iv.ph * 2.2)); iv.g.setOpacity(40 + 30 * Math.sin(iv.ph * 3.1));
+    if (!LIB.lite && Math.random() < rdt * 1.2) part('Spark', cc(iv.i) + rand(-16, 16), cc(iv.j) + rand(-16, 16), { life: 0.45, s0: 0.3, s1: 0, drag: 0, color: '220;245;255', z: 6 }); }
+  for (const av of G.aurV) { av.ph += rdt; const pu = 0.5 + 0.5 * Math.sin(av.ph * 2.5);
+    av.o.setColor(pu > 0.5 ? '120;255;190' : '150;255;210'); av.o.setScale(0.5 * (1 + 0.06 * Math.sin(av.ph * 2.5))); av.o.setOpacity(200 + 55 * pu);
+    av.o2.setScale(0.42 * (1 + 0.08 * Math.cos(av.ph * 2))); av.o2.setOpacity(120 + 80 * (1 - pu)); av.o2.setAngle(av.ph * 25); av.o.setAngle(-av.ph * 15);
+    if (!LIB.lite && Math.random() < rdt * 8) part('Spark', cc(av.i) + rand(-20, 20), cc(av.j) + rand(0, 20), { vx: rand(-15, 15), vy: rand(-70, -30), life: 0.7, s0: 0.3, s1: 0, drag: 0.5, color: Math.random() < 0.5 ? '120;255;190' : '200;140;255', z: 6 }); }
+  // blizzard zones: swirling diagonal snowfall + whiteout mist; the photon's warmth parts the storm in a small radius
+  for (const bv of G.blizV) { const b = bv.b;
+    for (const f of bv.flakes) { f.y += f.v * rdt; f.x -= f.v * 0.45 * rdt + Math.sin(G.time * 2 + f.ph) * 30 * rdt;
+      if (f.y > b.y1) { f.y = b.y0 - 5; f.x = rand(b.x0, b.x1 + (b.y1 - b.y0) * 0.45); } if (f.x < b.x0) f.x += (b.x1 - b.x0);
+      f.o.setPosition(f.x, f.y); const dd = Math.hypot(f.x - G.vis.x, f.y - G.vis.y); f.o.setOpacity(235 * (dd < 70 ? 0.45 + 0.55 * dd / 70 : 1)); }
+    for (const m of bv.mist) { const x = m.x + Math.sin(G.time * 0.7 + m.ph) * 10, y = m.y + Math.cos(G.time * 0.5 + m.ph) * 6; m.o.setPosition(x, y);
+      const dd = Math.hypot(x - G.vis.x, y - G.vis.y), clear = dd < 150 ? 0.35 + 0.65 * (dd / 150) : 1;
+      m.o.setOpacity((LIB.lite ? 150 : 185) * clear * (0.9 + 0.1 * Math.sin(G.time * 1.3 + m.ph))); }
+    bv.edge.setOpacity(70 + 30 * Math.sin(G.time * 1.1)); }
+  // chilled photon: frosty blue aura + trailing ice crystals; aurora surge: shimmering ribbon trail
+  G.chillK = lerp(G.chillK || 0, st.chill ? 1 : 0, 1 - Math.pow(0.01, rdt));
+  G.auraK = lerp(G.auraK || 0, st.aura && st.mode === 'fly' ? 1 : 0, 1 - Math.pow(0.01, rdt));
+  if (G.chillK > 0.05) { G.orb.setColor('170;220;255');
+    if (st.mode === 'fly' && Math.random() < rdt * (LIB.lite ? 12 : 30) * G.chillK) part('IceShard', G.vis.x + rand(-8, 8), G.vis.y + rand(-8, 8), { normal: true, vx: rand(-30, 30), vy: rand(-30, 30), life: 0.5, s0: 0.28, s1: 0.05, drag: 1, spin: rand(-200, 200), z: 29 }); }
+  if (G.auraK > 0.05 && st.mode === 'fly' && Math.random() < rdt * (LIB.lite ? 15 : 40)) part('Spark', G.vis.x + rand(-6, 6), G.vis.y + rand(-6, 6), { life: 0.45, s0: 0.45, s1: 0.05, drag: 0, color: Math.random() < 0.5 ? '120;255;190' : '200;140;255', z: 29 });
 }
 if ((G.rb || G.ice) && G.rbDecor) {
   const vw = rw / czoom * 1.3 + 600, vh = rh / czoom * 1.2 + 300, md = (a, b) => ((a % b) + b) % b;

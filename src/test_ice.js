@@ -67,6 +67,7 @@ function plan(c, n, toks) {
       shards: G.shards.filter(s => s.got).length, camX: G.camX, camY: G.camY, zoom: G.zoom, sun: G.sun, void: G.void, scroll: G.scroll, dark: G.dark,
       rb: !!G.rb, ice: !!G.ice, size: G.st.size, sizeV: G.sizeV, nLan: (G.lanV || []).length, nIce: (G.iceV || []).length, nGlac: (G.glacV || []).length, nFall: (G.fallV || []).length, nSun: (G.sunV || []).length, iceSky: !!(G.iceSky && G.iceSky.isVisible ? G.iceSky.isVisible() : G.iceSky && !G.iceSky.isHidden()), nBows: (G.bows || []).length, nPrisms: (G.prismsV || []).length, nGates: (G.gatesV || []).length, nClouds: (G.rclouds || []).length, color: G.st.color, rain: G.st.rain, bowsShown: (G.bows || []).filter(b => b.shown).length, skyVis: G.rbSky.isVisible ? G.rbSky.isVisible() : !G.rbSky.isHidden(),
       hud: [G.ui.level.getX(), G.ui.level.getY(), G.btnBack.x, G.btnBack.y, G.btnRestart.x, G.btnRestart.y, G.ui.shards.getY()].map(v => Math.round(v * 10) / 10),
+      snow: G.st.snow || 0, chill: G.st.chill || 0, aura: G.st.aura || 0, nSnow: (G.snowV || []).length, snowVis: (G.snowV || []).filter(v => v.o.getOpacity() > 0).length, nSlow: (G.slowV || []).length, nAur: (G.aurV || []).length, nBliz: (G.blizV || []).length, lives: G.lives, finale: !!G.finale,
       lightVisible: window.__ppScene.getLayer('Light').isVisible(), exitOff: !!G.exitOff, UW: C.UW, UH: C.UH }; });
   const touch = (type, id, x, y) => pg.evaluate(([type, id, x, y]) => {
     const cv = document.querySelector('canvas'); const t = { identifier: id, pageX: x, pageY: y, clientX: x, clientY: y, target: cv };
@@ -130,50 +131,62 @@ function plan(c, n, toks) {
   ok(cur === C6, `select: ${VIEW[3] ? 'swipe left' : 'PageDown'} returns to chapter 6 (cur=${cur})`);
 
   // ---------------------------------------------------------------- play every chapter-6 level
-  for (let n = 0; n < Math.min(5, CH[C6].levels.length); n++) {   // original levels (longer levels: test_long.js)
+  for (let n = 0; n < CH[C6].levels.length; n++) {   // Frozen Light v2: all 8 levels
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(String(n + 1))) continue;
     await load(`?unlock&ch=6&level=${n + 1}`);
     let s = await S();
     const def = CH[C6].levels[n], L0 = SIM.parseLevel(def);
-    const nIce = (def.ice || []).reduce((a, z) => a + (z.w || 1) * (z.h || 1), 0), nGl = L0.glaciers.reduce((a, g) => a + g.w * g.h, 0);
-    ok(s.chapter === C6 && s.level === n && s.ice && !s.rb && s.scroll && !s.dark && !s.void && !s.lightVisible && s.iceSky && s.size === 1 &&
-       s.nLan === L0.lanterns.length && s.nIce === nIce && s.nGlac === nGl && s.nFall === L0.falls.length && s.nSun === L0.suns.length,
-       `6-${n + 1} "${def.name}" loaded via ?ch=6&level=${n + 1}: icy theme, follow camera, ${s.nLan} lanterns, ${s.nIce} ice tiles, ${s.nGlac} glacier tiles, ${s.nFall} waterfalls, ${s.nSun} sun shafts`);
+    ok(s.chapter === C6 && s.level === n && s.ice && !s.rb && s.scroll && !s.dark && s.iceSky && s.nSnow === L0.snows.length && s.snowVis === L0.snows.length && s.nLan === 0 && s.nGlac === 0,
+       `6-${n + 1} "${def.name}" loaded: icy theme, ${s.nSnow} snow blocks, ${s.nSlow} slow-ice tiles, ${s.nAur} aurora tiles, ${s.nBliz} blizzard zones, no old lanterns/glaciers`);
     const f = `${outdir}/${tag}_6-${n + 1}_start.png`; let st0;
     for (let k = 0; k < 5; k++) { await pg.screenshot({ path: f }); st0 = stats(f); if (st0.bright > 0.004) break; await sleep(1000); }   // a slow engine may still be fading in
     ok(st0.mean > 25 && st0.mean < 150 && st0.bright > 0.004, `6-${n + 1} icy night contrast: mean luma ${st0.mean}, bright ${(st0.bright * 100).toFixed(2)}%`);
     const P = plan(C6, n); const hud0 = s.hud; const cams = [[s.camX, s.camY]];
     const r = await runSteps(n, P.steps, P, cams, hud0); s = await S();
     const has = (p) => s.log.some(l => l.startsWith(p));
-    if (L0.lanterns.length) { const m = await pg.evaluate(() => window.__pp.iceV.filter((v) => v.o.getOpacity() < 1).length);
-      ok(m === nIce, `6-${n + 1} lantern ice melted away on screen (${m}/${nIce} tiles gone)`); }
-    if (L0.glaciers.length) { const m = await pg.evaluate(() => window.__pp.glacV.filter((v) => v.o.getOpacity() < 1).length);
-      ok(m === nGl, `6-${n + 1} glacier shattered on screen (${m}/${nGl} tiles gone)`); }
+    const gone = await pg.evaluate(() => window.__pp.snowV.filter(v => v.o.getOpacity() < 1).length);
+    const broke = s.log.filter(l => l.startsWith('snowbreak')).length;
     ok(s.state === 'clear' && s.shards >= P.shards, `6-${n + 1} cleared; ${s.shards}/${P.total} shards (solver route collects ${P.shards})`);
-    const need = { 'lantern ': L0.lanterns.length > 0, 'grow': L0.suns.length > 0, 'smash ': L0.glaciers.length > 0, 'shrink': L0.falls.length > 0 };
-    ok(Object.keys(need).every(k => !need[k] || has(k)), `6-${n + 1} mechanics seen in the log: ${[...new Set(s.log.map(l => l.split(' ')[0]).filter(w => /^(lantern|grow|smash|shrink)$/.test(w)))].join(', ')}`);
+    ok(broke > 0 && gone === broke, `6-${n + 1} snow blocks burst on the route: ${broke} breaks, ${gone} blocks gone on screen (one block per break)`);
+    if ([5].includes(n)) ok(has('chill') && has('clink'), `6-${n + 1} slow ice chilled the photon and a chilled hit only clinked off snow`);
+    if ([3, 5, 6, 7].includes(n)) ok(has('aurora'), `6-${n + 1} aurora boost used`);
     const xs = cams.map(c => c[0]), ys = cams.map(c => c[1]);
     const pan = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / SIM.T;
-    ok(pan > (VIEW[3] ? 2 : 1.2), `6-${n + 1} camera followed the orb (panned ${pan.toFixed(1)} tiles)`);
+    if (L0.h * SIM.T > 800) ok(pan > (VIEW[3] ? 2 : 1.2), `6-${n + 1} camera followed the orb (panned ${pan.toFixed(1)} tiles)`); else console.log(`INFO 6-${n + 1} fits on screen (${L0.h} rows), camera pan ${pan.toFixed(1)}`);
     ok(r.hudSame, `6-${n + 1} HUD stayed pinned while the camera moved ${JSON.stringify(hud0)}`);
   }
-  // ---------------------------------------------------------------- gating: a normal photon is stopped by ice it can't pass
-  const probe = (n, t) => {      // shortest move sequence that leaves a normal-size photon resting against tile type t
-    const L = SIM.parseLevel(CH[C6].levels[n]); const q = [[SIM.newState(L), []]], seen = new Set();
-    while (q.length) { const [st, p] = q.shift(); const k = `${st.i},${st.j}:${st.size}^${st.lit}%${st.ice}`; if (seen.has(k) || p.length > 7) continue; seen.add(k);
-      if (p.length && st.size === 1 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => SIM.cell(L, st.i + dx, st.j + dy) === t)) return { path: p, at: `${st.i},${st.j}` };
-      for (const a of ['R', 'U', 'L', 'D']) { const x = SIM.simulate(L, st, a); if (x.ok && x.st.mode === 'stuck') q.push([x.st, p.concat(a)]); } }
-    return null; };
-  for (const [n, label, t] of [[2, 'crack', 'K'], [1, 'glacier', 'Y']]) {
-    if (process.env.ONLY && !process.env.ONLY.split(',').includes(String(n + 1))) continue;
-    const pr = probe(n, t); if (!pr) { ok(false, `6-${n + 1}: no ${label} probe found`); continue; }
-    await load(`?unlock&ch=6&level=${n + 1}`); let s; for (const a of pr.path) { await act(a); s = await settle(); }
-    const into = pr.at.split(',').map(Number); const L = SIM.parseLevel(CH[C6].levels[n]);
-    const d = ['R', 'L', 'D', 'U'].find((k, q) => SIM.cell(L, into[0] + [1, -1, 0, 0][q], into[1] + [0, 0, 1, -1][q]) === t);
-    const n0 = s.log.length; await act(d); await sleep(500); const s2 = await S();
-    ok(s.mode === 'stuck' && `${s.i},${s.j}` === pr.at && s.size === 1 && `${s2.i},${s2.j}` === pr.at && !s2.log.slice(n0).some(l => l.startsWith('smash')),
-      `6-${n + 1}: a normal-size photon rests against the ${label} at ${s.i},${s.j} (${pr.path.join(',')}) and can't pass it (${d}: ${s2.log.slice(n0).join(' | ') || 'rejected'})`);
-  }
+  // ---------------------------------------------------------------- mechanics
+  const logHas = (s, p) => s.log.some(l => l.startsWith(p));
+  const play = async (seq) => { let s; for (const a of seq) { await act(a); s = await settle(); } return s || S(); };
+  // 6-1: one snow block per hit, even in a thick drift; broken tile becomes open
+  await load('?unlock&ch=6&level=1');
+  { let s = await play(['U']); const b1 = s.log.filter(l => l.startsWith('snowbreak')).length; const gone1 = await pg.evaluate(() => window.__pp.snowV.filter(v => v.o.getOpacity() < 1).length);
+    ok(b1 === 1 && gone1 === 1, `6-1: first hit into the snow wall breaks exactly one block (${b1} breaks, ${gone1} gone), photon rests at ${s.i},${s.j}`);
+    await pg.screenshot({ path: `${outdir}/${tag}_6-1_after_one_break.png` });
+    const at = `${s.i},${s.j}`; s = await play(['U']); const b2 = s.log.filter(l => l.startsWith('snowbreak')).length;
+    ok(b2 === 1 && `${s.i},${s.j}` !== at && s.j < 4, `6-1: the broken tile is open now - next swipe up passes through it (${at} -> ${s.i},${s.j}, total breaks ${b2})`); }
+  // 6-3: two-layer snowdrift: each hit breaks one layer
+  await load('?unlock&ch=6&level=3');
+  { let s = await play(['U']); const b1 = s.log.filter(l => l.startsWith('snowbreak')).length; const p1 = `${s.i},${s.j}`;
+    s = await play(['U']); const b2 = s.log.filter(l => l.startsWith('snowbreak')).length;
+    ok(b1 === 1 && b2 === 2, `6-3: two-layer snowdrift takes two hits, one block each (${b1} then ${b2}); after first hit at ${p1}, now ${s.i},${s.j}`); }
+  // 6-2: ice chills, chilled photon clinks off snow without breaking it, and chill clears after resting off ice
+  await load('?unlock&ch=6&level=2');
+  { let s = await play(['U']); const clink = logHas(s, 'clink'), br = s.log.filter(l => l.startsWith('snowbreak')).length, gone = await pg.evaluate(() => window.__pp.snowV.filter(v => v.o.getOpacity() < 1).length);
+    ok(logHas(s, 'chill') && clink && br === 0 && gone === 0 && `${s.i},${s.j}` === '1,4', `6-2: crossing ice chills; chilled hit clinks off the snow, nothing breaks (breaks ${br}, gone ${gone}) at ${s.i},${s.j}`);
+    await pg.screenshot({ path: `${outdir}/${tag}_6-2_clink_chilled.png` });
+    s = await play(['R']); ok(s.chill === 0, `6-2: chill cleared after resting off the ice (chill ${s.chill})`);
+    s = await play(['D', 'U']); const br2 = s.log.filter(l => l.startsWith('snowbreak')).length;
+    ok(br2 === 1, `6-2: back at full speed, the snow breaks (${br2})`); }
+  // 6-4: aurora thaws the chill mid-flight so the snow breaks
+  await load('?unlock&ch=6&level=4');
+  { const s = await play(['U']); const L4 = s.log; const ic = L4.findIndex(l => l.startsWith('chill')), ia = L4.findIndex(l => l.startsWith('aurora')), ib = L4.findIndex(l => l.startsWith('snowbreak'));
+    ok(ic >= 0 && ia > ic && ib > ia && !logHas(s, 'clink'), `6-4: ice chills, aurora boost thaws, then the snow breaks [${L4.filter(l => /^(chill|aurora|snowbreak|clink)/.test(l)).join(' | ')}]`);
+    await pg.screenshot({ path: `${outdir}/${tag}_6-4_aurora.png` }); }
+  // 6-8 finale: 3 lives, death costs a life, 0 lives -> OUT OF LIGHT, RETRY resets
+  await load('?unlock&ch=6&level=8');
+  { let s = await S(); ok(s.finale && s.lives === 3, `6-8 finale starts with 3 lives (finale ${s.finale}, lives ${s.lives})`);
+    await pg.screenshot({ path: `${outdir}/${tag}_6-8_finale_start.png` }); }
   // ---------------------------------------------------------------- chapters 1-5 still render as before (regression smoke)
   for (const [c, q, test] of [[0, '?ch=1&level=1', (s, st) => !s.scroll && !s.ice && st.mean > 8], [1, '?unlock&ch=2&level=1', (s, st) => s.dark && !s.ice && st.mean > 6],
                               [2, '?unlock&ch=3&level=1', (s, st) => s.sun && s.scroll && !s.ice && st.mean > 70], [3, '?unlock&ch=4&level=1', (s, st) => s.void && !s.ice && !s.iceSky && st.dark > 0.45],

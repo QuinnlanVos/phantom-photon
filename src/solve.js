@@ -10,7 +10,7 @@ function analyze(def) {
   const L = SIM.parseLevel(def), timed = SIM.isTimed(L);
   const WAIT = def.solveWait || (L.wells.length ? 0.1 : 0.25);    // finer timing sampling for slow-motion levels
   const nb = timed ? Math.round(L.period / WAIT) : 1;
-  const key = (s) => (s.ride ? `r${s.ride.m}:${s.ride.rx},${s.ride.ry}` : `${s.i},${s.j}`) + (timed ? '@' + (Math.round((s.time % L.period) / WAIT) % nb) : '') + (s.color ? ':' + s.color : '') + (s.rain ? '~' + s.rain : '') + (s.size !== undefined && s.size !== 1 ? 's' + s.size : '') + (s.lit ? '^' + s.lit : '') + (s.ice ? '%' + s.ice : '');
+  const key = (s) => (s.ride ? `r${s.ride.m}:${s.ride.rx},${s.ride.ry}` : `${s.i},${s.j}`) + (timed ? '@' + (Math.round((s.time % L.period) / WAIT) % nb) : '') + (s.color ? ':' + s.color : '') + (s.rain ? '~' + s.rain : '') + (s.size !== undefined && s.size !== 1 ? 's' + s.size : '') + (s.lit ? '^' + s.lit : '') + (s.ice ? '%' + s.ice : '') + (s.snow && s.snow.includes('1') ? '$' + s.snow : '') + (s.chill ? '&c' : '');
   const st0 = SIM.newState(L);
   const seen = new Map([[key(st0), { st: st0, path: [] }]]); const q = [st0];
   const edges = new Map(); let win = null; const deaths = [], shardsSeen = new Set(), mech = new Set();
