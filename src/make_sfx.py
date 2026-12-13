@@ -7,6 +7,8 @@ SPEC = {'swipe': (0.35, 0.08, 0, -21), 'wall_hit': (0.22, 0.05, 0, -19), 'shard'
         'record': (1.4, 0.25, 1, -20), 'ui_click': (0.18, 0.04, 0, -21), 'hazard_hit': (0.55, 0.10, 0, -18), 'snow_break': (0.55, 0.10, 0, -19),
         'ice_clink': (0.45, 0.08, 0, -21), 'ice_crack': (0.55, 0.10, 0, -19), 'powder_snow': (0.45, 0.10, 0, -24), 'prism_chime': (0.75, 0.15, 1, -21)}
 def run(a): return subprocess.run(a, capture_output=True, text=True)
+LOUD = -13      # target mean level (dB) before the limiter; the soft sounds sit a few dB under
+SOFT = {'powder_snow': -4, 'wall_hit': -2, 'swipe': -1}
 rep = {}
 for name, (mx, fd, st, tgt) in SPEC.items():
     src = os.path.join(RAW, name + '.mp3'); tmp = tempfile.mktemp(suffix='.wav')
@@ -16,12 +18,13 @@ for name, (mx, fd, st, tgt) in SPEC.items():
     run(['ffmpeg', '-y', '-v', 'error', '-i', src, '-af', af, '-ac', str(ch), '-ar', '44100', tmp])
     dur = float(run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', tmp]).stdout.strip())
     af2 = f'afade=t=out:st={max(0, dur - fd):.3f}:d={fd}'
-    # 2) measure, gain to target mean level without clipping (peak <= -1.5 dB)
-    vd = run(['ffmpeg', '-v', 'info', '-i', tmp, '-af', af2 + ',volumedetect', '-f', 'null', '-']).stderr
-    mean = float(re.search(r'mean_volume: (-?[\d.]+) dB', vd).group(1)); peak = float(re.search(r'max_volume: (-?[\d.]+) dB', vd).group(1))
-    gain = min(tgt - mean, -1.5 - peak)
+    # 2) loud + punchy for phones: gentle compression, gain to a target mean level, then a brick-wall limiter at -1 dB (peaks ~ -1 dB)
+    comp = 'acompressor=threshold=-26dB:ratio=3:attack=3:release=60:makeup=1'
+    vd = run(['ffmpeg', '-v', 'info', '-i', tmp, '-af', af2 + ',' + comp + ',volumedetect', '-f', 'null', '-']).stderr
+    mean = float(re.search(r'mean_volume: (-?[\d.]+) dB', vd).group(1))
+    gain = LOUD + SOFT.get(name, 0) - mean
     out = os.path.join(OUT, name + '.mp3')
-    run(['ffmpeg', '-y', '-v', 'error', '-i', tmp, '-af', f'{af2},volume={gain:.2f}dB,alimiter=limit=0.9', '-ac', str(ch), '-ar', '44100', '-b:a', '112k' if st else '96k', '-write_xing', '0', out])
+    run(['ffmpeg', '-y', '-v', 'error', '-i', tmp, '-af', f'{af2},{comp},volume={gain:.2f}dB,alimiter=limit=0.8:attack=2:release=40:level=disabled', '-ac', str(ch), '-ar', '44100', '-b:a', '112k' if st else '96k', '-write_xing', '0', out])
     d2 = float(run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out]).stdout.strip())
     rep[name] = {'raw': round(float(run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', src]).stdout.strip()), 3), 'sec': round(d2, 3), 'bytes': os.path.getsize(out), 'gain_db': round(gain, 1)}
     os.remove(tmp)

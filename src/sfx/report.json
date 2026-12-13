@@ -3,72 +3,72 @@
   "raw": 2.448,
   "sec": 0.34,
   "bytes": 4185,
-  "gain_db": 8.3
+  "gain_db": 18.0
  },
  "wall_hit": {
   "raw": 0.576,
   "sec": 0.209,
   "bytes": 2552,
-  "gain_db": 1.4
+  "gain_db": 16.8
  },
  "shard": {
   "raw": 0.84,
   "sec": 0.549,
   "bytes": 7241,
-  "gain_db": 1.9
+  "gain_db": 18.1
  },
  "clear": {
   "raw": 3.552,
   "sec": 2.011,
   "bytes": 28611,
-  "gain_db": 2.3
+  "gain_db": 14.9
  },
  "record": {
   "raw": 2.256,
   "sec": 1.411,
   "bytes": 19792,
-  "gain_db": -1.5
+  "gain_db": 14.0
  },
  "ui_click": {
   "raw": 0.288,
   "sec": 0.183,
   "bytes": 2852,
-  "gain_db": -7.3
+  "gain_db": 13.6
  },
  "hazard_hit": {
   "raw": 1.368,
   "sec": 0.549,
   "bytes": 7241,
-  "gain_db": 2.6
+  "gain_db": 16.2
  },
  "snow_break": {
   "raw": 0.936,
   "sec": 0.549,
   "bytes": 6696,
-  "gain_db": -2.2
+  "gain_db": 14.3
  },
  "ice_clink": {
   "raw": 1.296,
   "sec": 0.444,
   "bytes": 5987,
-  "gain_db": -0.3
+  "gain_db": 15.6
  },
  "ice_crack": {
   "raw": 0.696,
   "sec": 0.549,
   "bytes": 6693,
-  "gain_db": 10.9
+  "gain_db": 31.0
  },
  "powder_snow": {
   "raw": 2.856,
   "sec": 0.444,
   "bytes": 5698,
-  "gain_db": 19.7
+  "gain_db": 26.7
  },
  "prism_chime": {
   "raw": 2.856,
   "sec": 0.757,
   "bytes": 10718,
-  "gain_db": -7.6
+  "gain_db": 11.3
  }
 }

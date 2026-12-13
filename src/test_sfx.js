@@ -18,7 +18,7 @@ const NAMES = ['swipe', 'wall_hit', 'shard', 'clear', 'record', 'ui_click', 'haz
   await pg.goto(url + '/?unlock&nointro', { waitUntil: 'load' }); await pg.waitForFunction(() => window.__ppMenu, null, { timeout: 60000 }); await sleep(2500);
   // ---- 1. files: HTTP 200 + decodeAudioData
   const hdr = await pg.evaluate(() => ({ hasCtx: !!(window.AudioContext || window.webkitAudioContext), ctxBefore: window.PPSfx && window.PPSfx.ctx ? window.PPSfx.ctx.state : 'none', readyBefore: window.PPSfx.ready(), script: [...document.scripts].map(s => s.src).filter(s => /sfx/.test(s)) }));
-  console.log('buffers decoded before any gesture:', hdr.readyBefore, '/ audio ctor:', hdr.hasCtx, ' before-gesture ctx:', hdr.ctxBefore, ' script:', hdr.script.join());
+  console.log('buffers decoded before any gesture (live-context decode => 0 expected):', hdr.readyBefore, '/ audio ctor:', hdr.hasCtx, ' before-gesture ctx:', hdr.ctxBefore, ' script:', hdr.script.join());
   ok(hdr.hasCtx && hdr.script.length === 1 && /sfx\.js\?v=\w+/.test(hdr.script[0]), 'sfx.js loaded with ?v= cache-busting');
   ok(NAMES.every((n) => mp3[n] === 200), 'all 12 sfx/*.mp3 returned HTTP 200 (' + JSON.stringify(mp3) + ')');
   const dec = await pg.evaluate(async (names) => {
@@ -28,10 +28,26 @@ const NAMES = ['swipe', 'wall_hit', 'shard', 'clear', 'record', 'ui_click', 'haz
     c.close && c.close(); return out; }, NAMES);
   console.log(JSON.stringify(dec));
   ok(NAMES.every((n) => dec[n] && dec[n].ok), 'decodeAudioData succeeded for all 12 mp3');
+  // ---- 1b. very first tap is the PLAY button, no earlier gesture: it must still produce an audible (started) sound
+  {
+    const pg2 = await ctx.newPage(); await pg2.goto(url + '/?unlock&nointro', { waitUntil: 'load' }); await pg2.waitForFunction(() => window.__ppMenu, null, { timeout: 60000 }); await sleep(3000);
+    const q = await pg2.evaluate(() => { const C = window.__ppC, b = C.buttons.find((x) => x.name === 'play'); return [b.x * C.uiS * innerWidth / C.rw, b.y * C.uiS * innerHeight / C.rh]; });
+    await pg2.touchscreen.tap(q[0], q[1]); const t0 = Date.now(); for (let k = 0; k < 40 && (await pg2.evaluate(() => window.PPSfx.diag().started)) < 1; k++) await sleep(100); console.log('first sound started after ms:', Date.now() - t0); for (let k = 0; k < 40 && (await pg2.evaluate(() => window.PPSfx.ready())) < 12; k++) await sleep(250);
+    const d2 = await pg2.evaluate(() => ({ d: window.PPSfx.diag(), log: window.PPSfx.log.slice() }));
+    console.log('first-tap diag:', JSON.stringify(d2));
+    ok(d2.d.state === 'running' && d2.d.ready === 12, 'first tap (PLAY) creates a running context and decodes 12 buffers on it');
+    ok(d2.log.includes('ui_click') && d2.d.started >= 1, 'first-ever tap on PLAY actually starts a ui_click source (started=' + d2.d.started + ')');
+    await pg2.close();
+  }
   // ---- 2. unlock on a real tap on the menu (not on a button)
   await pg.touchscreen.tap(W * 0.5, H * 0.3); await sleep(900);
   for (let k = 0; k < 20 && (await pg.evaluate(() => window.PPSfx.ready())) < 12; k++) await sleep(300);
-  const un = await pg.evaluate(() => ({ state: window.PPSfx.ctx && window.PPSfx.ctx.state, ready: window.PPSfx.ready(), failed: window.PPSfx.failed, unlocked: window.PPSfx.unlocked }));
+  const un = await pg.evaluate(() => ({ state: window.PPSfx.ctx && window.PPSfx.ctx.state, ready: window.PPSfx.ready(), failed: window.PPSfx.failed, unlocked: window.PPSfx.unlocked, diag: window.PPSfx.diag(), raw: Object.keys(window.PPSfx.raw).length }));
+  console.log('diag:', JSON.stringify(un.diag));
+  ok(un.raw === 12, 'all 12 mp3 prefetched into PPSfx.raw');
+  ok(un.diag.htmlUnlocked === true, 'silent <audio> element playing after the first gesture (iOS ambient->playback)');
+  ok(un.diag.audioSession === 'n/a' || un.diag.audioSession === 'playback', 'navigator.audioSession.type is playback where exposed (' + un.diag.audioSession + ')');
+  ok(un.diag.sampleRate > 0 && un.diag.muted === false, 'live AudioContext sampleRate ' + un.diag.sampleRate);
   console.log('after tap:', JSON.stringify(un));
   ok(un.state === 'running', 'AudioContext state === running after first tap');
   ok(un.ready === 12, 'PPSfx pre-decoded 12 AudioBuffers (' + un.ready + ')');
@@ -82,7 +98,7 @@ const NAMES = ['swipe', 'wall_hit', 'shard', 'clear', 'record', 'ui_click', 'haz
   for (const [t, snd] of Object.entries(map)) {
     got[t] = await pg.evaluate(async ([t]) => { const G = window.__pp; G.st.events.length = 0; window.PPSfx.log.length = 0; try { G.state = 'play'; G.st.events.push({ type: t, x: G.st.x, y: G.st.y, i: G.st.i, j: G.st.j, k: 0, c: 'r', dir: 'R', side: 'R', impact: 200, mover: -1, fromX: G.st.x, fromY: G.st.y }); } catch (e) {}
       await new Promise((r) => setTimeout(r, 120)); G.st.events.length = 0; const out = window.PPSfx.log.slice(); return out; }, [t]);
-    await pg.evaluate(() => { const G = window.__pp; G.st.events.length = 0; G.state = 'play'; G.dieT = 0; });
+    await pg.evaluate(() => { const G = window.__pp; G.st.events.length = 0; G.state = 'play'; G.dieT = 0; }); await sleep(260);
   }
   for (const [t, snd] of Object.entries(map)) ok(got[t].includes(snd), `event ${t} -> ${snd} (${got[t].join(',') || 'none'})`);
   // ---- 7. HUD: mute vs back / restart / level label / timer / shard counter, in the actual gameplay scene
