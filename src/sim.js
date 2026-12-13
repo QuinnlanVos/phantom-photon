@@ -54,7 +54,7 @@ const BOW_SNAP = 0.3 * T;        // a rainbow catches the orb when its centre pa
 const BOW_MINV = 0.15;           // ...and it is moving along the arc at least this much (|v . tangent| / speed)
 const PRISM_R = 0.45 * T;        // passing this close to a prism's centre takes its colour
 const LANTERN_R = 0.55 * T;      // Frozen Light: passing this close to a lantern lights it (melting its linked ice)
-let MELT = 0, BROKE = 0, SIZE = 1, SNOW = '';   // SNOW: string of '0'/'1' per snow block (levels can have > 31 blocks)
+let MELT = 0, BROKE = 0, SIZE = 1, SNOW = '', CRK = '';   // CRK: cracked glacial ice, '0' intact / '1' collapsed   // SNOW: string of '0'/'1' per snow block (levels can have > 31 blocks)
 const CHILL = 0.48;            // Frozen Light v2: speed factor while chilled by slow ice  // Frozen Light: lit lanterns (bits), smashed glaciers (bits), photon size 0 small / 1 normal / 2 big
 let TRACE = null;                // optional per-frame callback while simulate() flies (level generator / tools)
 function setTrace(f) { TRACE = f; }
@@ -124,7 +124,13 @@ function parseLevel(def) {
   for (let j = 0; j < L.h; j++) for (let i = 0; i < L.w; i++) { const m = def.map[j][i];
     if (m === 'N') { L.cells[j * L.w + i] = 'N'; L.snowK[j * L.w + i] = L.snows.length; L.snows.push([i, j]); }
     else if (m === 'I' || m === 'V') L.cells[j * L.w + i] = m; }
-  L.v2 = L.snows.length > 0 || L.cells.includes('I') || L.cells.includes('V');
+  // Frozen Light v3: cracked glacial ice ('F'): safe to cross / rest on once; the moment the photon leaves the tile it
+  // collapses into a crevasse ('f' in the crack string) that swallows any photon that flies into it
+  L.crkK = {}; L.cracks2 = [];
+  for (let j = 0; j < L.h; j++) for (let i = 0; i < L.w; i++) { const m = def.map[j][i];
+    if (m === 'F') { L.cells[j * L.w + i] = 'F'; L.crkK[j * L.w + i] = L.cracks2.length; L.cracks2.push([i, j]); } }
+  L.v2 = L.snows.length > 0 || L.cells.includes('I') || L.cells.includes('V') || L.cracks2.length > 0 || !!def.v3;
+  L.v3 = !!def.v3;
   L.blizz = (def.blizz || []).map((b) => Object.assign({}, b, { x0: b.i * T, y0: b.j * T, x1: (b.i + b.w) * T, y1: (b.j + b.h) * T }));
   return L;
 }
@@ -136,9 +142,11 @@ function iceSolid(L, i, j) { const t = cell(L, i, j), k = j * L.w + i;
   if (t === 'Y') return !(BROKE & (1 << L.glacK[k]));
   if (t === 'K') return SIZE !== 0;
   if (t === 'N') return SNOW[L.snowK[k]] !== '1';
+  if (t === 'F') return false;
   return false; }
 const isIce = (t) => t === 'Z' || t === 'Y' || t === 'K' || t === 'N';
-function ctx(st) { COLOR = st.color || ''; MELT = st.lit || 0; BROKE = st.ice || 0; SIZE = st.size === undefined ? 1 : st.size; SNOW = st.snow || ''; }
+const crkBroken = (L, i, j) => cell(L, i, j) === 'F' && CRK[L.crkK[j * L.w + i]] === '1';
+function ctx(st) { COLOR = st.color || ''; MELT = st.lit || 0; BROKE = st.ice || 0; SIZE = st.size === undefined ? 1 : st.size; SNOW = st.snow || ''; CRK = st.crk || ''; }
 const gateShut = (L, i, j) => cell(L, i, j) === 'G' && L.gateC[j * L.w + i] !== COLOR;
 const center = (i) => i * T + T / 2;
 const toCell = (x) => Math.floor(x / T);
@@ -287,13 +295,15 @@ function startFlight(st, d, kick, L) {
     st.ride = null;
   } else if (st.ride) st.ride = null;
   st.mode = 'fly'; st.dir = d; st.t = 0; st.acc = 0; st.rail = null; st.boost = 0; st.bow = null; st.bowSkip = -1;
+  st.crkOcc = -1;
+  if (L.cracks2 && L.cracks2.length && cell(L, st.i, st.j) === 'F') { const k = L.crkK[st.j * L.w + st.i]; if (CRK[k] !== '1') st.crkOcc = k; }
   st.speed = kick ? PAD_V0 : V0; if (st.chill) st.speed *= CHILL; st.vx = dx * st.speed; st.vy = dy * st.speed;
   st.events = [];
 }
 function newState(L) {
   const [i, j] = L.start;
   return { mode: 'stuck', i, j, x: center(i), y: center(j), vx: 0, vy: 0, speed: 0, normal: null, lastStuck: [i, j], ride: null,
-           got: L.shards.map(() => false), events: [], t: 0, time: 0, acc: 0, color: '', lastColor: '', rain: 0, bow: null, bowSkip: -1, size: 1, lit: 0, ice: 0, snow: '', chill: 0, aura: 0, lastSnow: '', lastChill: 0 };
+           got: L.shards.map(() => false), events: [], t: 0, time: 0, acc: 0, color: '', lastColor: '', rain: 0, bow: null, bowSkip: -1, size: 1, lit: 0, ice: 0, snow: '', chill: 0, aura: 0, lastSnow: '', lastChill: 0, crk: '', lastCrk: '', crkOcc: -1 };
 }
 
 // Advance the world by dt seconds in fixed sub-steps: moving platforms (carrying a riding orb) and the orb's flight.
@@ -341,6 +351,22 @@ function pickups(L, st) {
     else if (ft === 'V' && !st.aura) { st.chill = 0; st.aura = 1; if (st.mode === 'fly') st.speed = Math.max(st.speed / CHILL, V0 * 1.6); st.boost = 1; st.events.push({ type: 'aurora', x: st.x, y: st.y }); }
   }
   for (let k = 0; k < L.suns.length; k++) if (st.size !== 2 && inBox(st.x, st.y, L.suns[k])) { st.size = 2; SIZE = 2; st.events.push({ type: 'grow', k, x: st.x, y: st.y }); }
+  if (st.mode === 'fly' && L.cracks2 && L.cracks2.length) crackTrack(L, st);
+}
+// cracked glacial ice: remember the cracked tile the flying photon is on; when it leaves, that tile collapses.
+// Flying into an already collapsed tile = fall into the crevasse.
+function crackTrack(L, st) {
+  const i = toCell(st.x), j = toCell(st.y), k = cell(L, i, j) === 'F' ? L.crkK[j * L.w + i] : -1;
+  if (k >= 0 && CRK[k] === '1') { die(st, 'crevasse', center(i), center(j)); return; }
+  const occ = st.crkOcc === undefined ? -1 : st.crkOcc;
+  if (occ >= 0 && occ !== k) crackBreak(L, st, occ);
+  st.crkOcc = k;
+}
+function crackBreak(L, st, k) {
+  let c = st.crk || ''; while (c.length <= k) c += '0';
+  if (c[k] === '1') return;
+  st.crk = c.slice(0, k) + '1' + c.slice(k + 1); CRK = st.crk;
+  const [i, j] = L.cracks2[k]; st.events.push({ type: 'crack', k, i, j, x: center(i), y: center(j) });
 }
 function flySub(L, st, h) {
   st.t += h;
@@ -546,9 +572,9 @@ function snowHit(L, st, hit, side, along) {
   const ti = dx ? Math.round(hit.x0 / T) : toCell(along), tj = dy ? Math.round(hit.y0 / T) : toCell(along);
   if (cell(L, ti, tj) !== 'N' || !iceSolid(L, ti, tj)) return;
   const k = L.snowK[tj * L.w + ti];
-  st.snowTile = [ti, tj];
+  st.snowTile = [ti, tj]; st.snowInto = false;
   if (st.chill) { st.events.push({ type: 'clink', k, i: ti, j: tj, x: center(ti), y: center(tj), dir: side }); return; }
-  st.snowTile = [ti, tj];
+  st.snowInto = !!L.v3;
   { let s = st.snow || ''; while (s.length <= k) s += '0'; st.snow = s.slice(0, k) + '1' + s.slice(k + 1); SNOW = st.snow; }
   st.events.push({ type: 'snowbreak', k, i: ti, j: tj, x: center(ti), y: center(tj), dir: side });
 }
@@ -556,13 +582,15 @@ function snowHit(L, st, hit, side, along) {
 function stick(L, st, side, hit) {
   const impactSpeed = st.speed, fromX = st.x, fromY = st.y;
   // Frozen Light v2: stopping against a snow block (broken or clinked) always rests on the tile right in front of it
-  if (st.snowTile && side) { const [ti, tj] = st.snowTile, [dx, dy] = DIRS[side]; st.snowTile = null;
-    const i = ti - dx, j = tj - dy;
+  if (st.snowTile && side) { const [ti, tj] = st.snowTile, [dx, dy] = DIRS[side]; const into = !!st.snowInto; st.snowTile = null; st.snowInto = false;
+    // v3: a full-speed break carries the photon INTO the broken block's slot; a chilled clink still stops on the tile before it
+    const i = into ? ti : ti - dx, j = into ? tj : tj - dy;
     st.rail = null; st.boost = 0; st.mode = 'stuck'; st.ride = null; st.i = i; st.j = j; st.normal = side; st.vx = st.vy = 0; st.speed = 0; st.lastStuck = [i, j]; st.bow = null;
     st.events.push({ type: 'stick', side, i, j, x: center(i), y: center(j), fromX, fromY, impact: impactSpeed });
     st.x = center(i); st.y = center(j); pickups(L, st);
     if (L.v2) { const ft = cell(L, i, j); if (ft === 'I') st.chill = 1; else if (ft === 'V') { st.chill = 0; st.aura = 1; } else { st.chill = 0; st.aura = 0; } }
-    st.lastColor = st.color || ''; st.lastSize = st.size; st.lastSnow = st.snow || ''; st.lastChill = st.chill || 0;
+    settleCracks(L, st, i, j);
+    st.lastColor = st.color || ''; st.lastSize = st.size; st.lastSnow = st.snow || ''; st.lastChill = st.chill || 0; st.lastCrk = st.crk || '';
     return; }
   st.snowTile = null;
   if (hit && hit.mover >= 0) {
@@ -592,11 +620,21 @@ function stick(L, st, side, hit) {
   pickups(L, st);
   if (L.snows.length || L.v2) { const ft = cell(L, i, j);
     if (ft === 'I') st.chill = 1; else if (ft === 'V') { st.chill = 0; st.aura = 1; } else { st.chill = 0; st.aura = 0; } }
-  st.lastColor = st.color || ''; st.lastSize = st.size; st.lastSnow = st.snow || ''; st.lastChill = st.chill || 0;     // checkpoint = the state at this resting spot (respawn restores it)
+  settleCracks(L, st, i, j);
+  st.lastColor = st.color || ''; st.lastSize = st.size; st.lastSnow = st.snow || ''; st.lastChill = st.chill || 0; st.lastCrk = st.crk || '';     // checkpoint = the state at this resting spot (respawn restores it)
+}
+// coming to rest: a cracked tile the flight was on collapses as the photon leaves it; resting on a collapsed one falls in
+function settleCracks(L, st, i, j) {
+  if (!L.cracks2 || !L.cracks2.length) return;
+  const k = cell(L, i, j) === 'F' ? L.crkK[j * L.w + i] : -1;
+  const occ = st.crkOcc === undefined ? -1 : st.crkOcc;
+  if (occ >= 0 && occ !== k) crackBreak(L, st, occ);
+  st.crkOcc = -1;
+  if (k >= 0 && CRK[k] === '1') die(st, 'crevasse', center(i), center(j));
 }
 function respawn(L, st) {
   const [i, j] = st.lastStuck;
-  Object.assign(st, { mode: 'stuck', i, j, x: center(i), y: center(j), vx: 0, vy: 0, speed: 0, ride: null, rail: null, boost: 0, events: [], bow: null, bowSkip: -1, color: st.lastColor || '', size: st.lastSize === undefined ? st.size : st.lastSize, snow: st.lastSnow || '', chill: st.lastChill || 0, aura: 0 });
+  Object.assign(st, { crk: st.lastCrk || '', crkOcc: -1, mode: 'stuck', i, j, x: center(i), y: center(j), vx: 0, vy: 0, speed: 0, ride: null, rail: null, boost: 0, events: [], bow: null, bowSkip: -1, color: st.lastColor || '', size: st.lastSize === undefined ? st.size : st.lastSize, snow: st.lastSnow || '', chill: st.lastChill || 0, aura: 0 });
 }
 function clone(st) { const s = JSON.parse(JSON.stringify(st)); s.events = []; return s; }
 // Run a whole move instantly (used by the solver/tests). `wait` seconds pass first (moving platforms keep moving).

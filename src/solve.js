@@ -10,7 +10,7 @@ function analyze(def) {
   const L = SIM.parseLevel(def), timed = SIM.isTimed(L);
   const WAIT = def.solveWait || (L.wells.length ? 0.1 : 0.25);    // finer timing sampling for slow-motion levels
   const nb = timed ? Math.round(L.period / WAIT) : 1;
-  const key = (s) => (s.ride ? `r${s.ride.m}:${s.ride.rx},${s.ride.ry}` : `${s.i},${s.j}`) + (timed ? '@' + (Math.round((s.time % L.period) / WAIT) % nb) : '') + (s.color ? ':' + s.color : '') + (s.rain ? '~' + s.rain : '') + (s.size !== undefined && s.size !== 1 ? 's' + s.size : '') + (s.lit ? '^' + s.lit : '') + (s.ice ? '%' + s.ice : '') + (s.snow && s.snow.includes('1') ? '$' + s.snow : '') + (s.chill ? '&c' : '');
+  const key = (s) => (s.ride ? `r${s.ride.m}:${s.ride.rx},${s.ride.ry}` : `${s.i},${s.j}`) + (timed ? '@' + (Math.round((s.time % L.period) / WAIT) % nb) : '') + (s.color ? ':' + s.color : '') + (s.rain ? '~' + s.rain : '') + (s.size !== undefined && s.size !== 1 ? 's' + s.size : '') + (s.lit ? '^' + s.lit : '') + (s.ice ? '%' + s.ice : '') + (s.snow && s.snow.includes('1') ? '$' + s.snow : '') + (s.chill ? '&c' : '') + (s.crk && s.crk.includes('1') ? '!' + s.crk : '');
   const st0 = SIM.newState(L);
   const seen = new Map([[key(st0), { st: st0, path: [] }]]); const q = [st0];
   const edges = new Map(); let win = null; const deaths = [], shardsSeen = new Set(), mech = new Set();
@@ -54,6 +54,7 @@ if (require.main === module) {
     console.log(`== Chapter ${c + 1}: ${ch.name}`);
     ch.levels.forEach((def, n) => {
       const r = analyze(def);
+      SIM.stuckContacts(r.L, SIM.newState(r.L));   // reset shared ice/snow state left by the previous level's analysis
       if (!r.L.start || SIM.contacts(r.L, ...r.L.start).length === 0) { console.log('  start not on a wall'); bad++; }
       console.log(`  ${c + 1}-${n + 1} "${def.name}": states=${r.states} moves=${r.win ? r.win.filter((x) => x !== 'w').length : '-'}  ${r.pretty}`);
       console.log(`     shards ${r.shards}/${r.L.shards.length}; dead-ends: ${r.dead.length ? r.dead.slice(0, 8).join(' ') : 'none'}; deaths possible: ${r.deaths.length}; events seen: ${[...r.mech].join(',')}`);

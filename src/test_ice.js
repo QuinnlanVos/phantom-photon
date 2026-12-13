@@ -84,6 +84,10 @@ function plan(c, n, toks) {
     for (let k = 1; k <= 4; k++) { await touch('touchmove', id, cx - dx * 30 + dx * 18 * k, cy - dy * 30 + dy * 18 * k); await sleep(20); }
     await touch('touchend', id, cx + dx * 42, cy + dy * 42);
   };
+  const tapBtn = async (expr) => {
+    const [cx, cy] = await pg.evaluate((e) => { const C = window.__ppC, b = eval(e); return [b.x * C.uiS * innerWidth / C.rw, b.y * C.uiS * innerHeight / C.rh]; }, expr);
+    if (VIEW[3]) { await pg.touchscreen.tap(cx, cy); } else { await pg.mouse.move(cx, cy, { steps: 4 }); await sleep(120); await pg.mouse.down(); await sleep(90); await pg.mouse.up(); }
+  };
   const settle = async () => { for (let k = 0; k < 240; k++) { const s = await S(); if (s.state !== 'play' || s.mode === 'stuck') { await sleep(120); return S(); } await sleep(50); } return S(); };
   const ts = (v) => pg.evaluate((v) => window.__ppScene.getTimeManager().setTimeScale(v), v);
   // freeze-and-step phase sync: slow the game down near the target phase, then act while it runs at 5% speed
@@ -140,7 +144,7 @@ function plan(c, n, toks) {
        `6-${n + 1} "${def.name}" loaded: icy theme, ${s.nSnow} snow blocks, ${s.nSlow} slow-ice tiles, ${s.nAur} aurora tiles, ${s.nBliz} blizzard zones, no old lanterns/glaciers`);
     const f = `${outdir}/${tag}_6-${n + 1}_start.png`; let st0;
     for (let k = 0; k < 5; k++) { await pg.screenshot({ path: f }); st0 = stats(f); if (st0.bright > 0.004) break; await sleep(1000); }   // a slow engine may still be fading in
-    ok(st0.mean > 25 && st0.mean < 150 && st0.bright > 0.004, `6-${n + 1} icy night contrast: mean luma ${st0.mean}, bright ${(st0.bright * 100).toFixed(2)}%`);
+    ok(st0.mean > 25 && st0.mean < 215 && st0.bright > 0.004, `6-${n + 1} icy night contrast (powder snow areas are pale): mean luma ${st0.mean}, bright ${(st0.bright * 100).toFixed(2)}%`);
     const P = plan(C6, n); const hud0 = s.hud; const cams = [[s.camX, s.camY]];
     const r = await runSteps(n, P.steps, P, cams, hud0); s = await S();
     const has = (p) => s.log.some(l => l.startsWith(p));
@@ -148,45 +152,159 @@ function plan(c, n, toks) {
     const broke = s.log.filter(l => l.startsWith('snowbreak')).length;
     ok(s.state === 'clear' && s.shards >= P.shards, `6-${n + 1} cleared; ${s.shards}/${P.total} shards (solver route collects ${P.shards})`);
     ok(broke > 0 && gone === broke, `6-${n + 1} snow blocks burst on the route: ${broke} breaks, ${gone} blocks gone on screen (one block per break)`);
-    if ([5].includes(n)) ok(has('chill') && has('clink'), `6-${n + 1} slow ice chilled the photon and a chilled hit only clinked off snow`);
-    if ([3, 5, 6, 7].includes(n)) ok(has('aurora'), `6-${n + 1} aurora boost used`);
+    if ([2].includes(n)) ok(has('chill'), `6-${n + 1} slow ice chilled the photon on the solver route`);
+    ok(!has('aurora'), `6-${n + 1} no aurora boost events (removed from Chapter 6)`);
     const xs = cams.map(c => c[0]), ys = cams.map(c => c[1]);
     const pan = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / SIM.T;
     if (L0.h * SIM.T > 800) ok(pan > (VIEW[3] ? 2 : 1.2), `6-${n + 1} camera followed the orb (panned ${pan.toFixed(1)} tiles)`); else console.log(`INFO 6-${n + 1} fits on screen (${L0.h} rows), camera pan ${pan.toFixed(1)}`);
     ok(r.hudSame, `6-${n + 1} HUD stayed pinned while the camera moved ${JSON.stringify(hud0)}`);
   }
-  // ---------------------------------------------------------------- mechanics
+  // ---------------------------------------------------------------- mechanics (Frozen Light v3)
   const logHas = (s, p) => s.log.some(l => l.startsWith(p));
   const play = async (seq) => { let s; for (const a of seq) { await act(a); s = await settle(); } return s || S(); };
-  // 6-1: one snow block per hit, even in a thick drift; broken tile becomes open
+  const cnt = (s, p) => s.log.filter(l => l.startsWith(p)).length;
+  const EV = {};   // per-level mechanic coverage gathered while playing solver routes
+  // no aurora boosts / icicle spikes anywhere in chapter 6
+  for (let n = 0; n < 8; n++) { const d = CH[C6].levels[n]; const str = d.map.join('');
+    ok(!str.includes('V') && !(d.hail && d.hail.length), `6-${n + 1} has no aurora boost tiles and no icicle/hail lanes`); }
   await load('?unlock&ch=6&level=1&nointro');
-  { let s = await play(['U']); const b1 = s.log.filter(l => l.startsWith('snowbreak')).length; const gone1 = await pg.evaluate(() => window.__pp.snowV.filter(v => v.o.getOpacity() < 1).length);
-    ok(b1 === 1 && gone1 === 1, `6-1: first hit into the snow wall breaks exactly one block (${b1} breaks, ${gone1} gone), photon rests at ${s.i},${s.j}`);
-    await pg.screenshot({ path: `${outdir}/${tag}_6-1_after_one_break.png` });
-    const at = `${s.i},${s.j}`; s = await play(['U']); const b2 = s.log.filter(l => l.startsWith('snowbreak')).length;
-    ok(b2 === 1 && `${s.i},${s.j}` !== at && s.j < 4, `6-1: the broken tile is open now - next swipe up passes through it (${at} -> ${s.i},${s.j}, total breaks ${b2})`); }
-  // 6-3: two-layer snowdrift: each hit breaks one layer
-  await load('?unlock&ch=6&level=3&nointro');
-  { let s = await play(['U']); const b1 = s.log.filter(l => l.startsWith('snowbreak')).length; const p1 = `${s.i},${s.j}`;
-    s = await play(['U']); const b2 = s.log.filter(l => l.startsWith('snowbreak')).length;
-    ok(b1 === 1 && b2 === 2, `6-3: two-layer snowdrift takes two hits, one block each (${b1} then ${b2}); after first hit at ${p1}, now ${s.i},${s.j}`); }
-  // 6-2: ice chills, chilled photon clinks off snow without breaking it, and chill clears after resting off ice
-  await load('?unlock&ch=6&level=2&nointro');
-  { let s = await play(['U']); const clink = logHas(s, 'clink'), br = s.log.filter(l => l.startsWith('snowbreak')).length, gone = await pg.evaluate(() => window.__pp.snowV.filter(v => v.o.getOpacity() < 1).length);
-    ok(logHas(s, 'chill') && clink && br === 0 && gone === 0 && `${s.i},${s.j}` === '1,4', `6-2: crossing ice chills; chilled hit clinks off the snow, nothing breaks (breaks ${br}, gone ${gone}) at ${s.i},${s.j}`);
-    await pg.screenshot({ path: `${outdir}/${tag}_6-2_clink_chilled.png` });
-    s = await play(['R']); ok(s.chill === 0, `6-2: chill cleared after resting off the ice (chill ${s.chill})`);
-    s = await play(['D', 'U']); const br2 = s.log.filter(l => l.startsWith('snowbreak')).length;
-    ok(br2 === 1, `6-2: back at full speed, the snow breaks (${br2})`); }
-  // 6-4: aurora thaws the chill mid-flight so the snow breaks
-  await load('?unlock&ch=6&level=4&nointro');
-  { const s = await play(['U']); const L4 = s.log; const ic = L4.findIndex(l => l.startsWith('chill')), ia = L4.findIndex(l => l.startsWith('aurora')), ib = L4.findIndex(l => l.startsWith('snowbreak'));
-    ok(ic >= 0 && ia > ic && ib > ia && !logHas(s, 'clink'), `6-4: ice chills, aurora boost thaws, then the snow breaks [${L4.filter(l => /^(chill|aurora|snowbreak|clink)/.test(l)).join(' | ')}]`);
-    await pg.screenshot({ path: `${outdir}/${tag}_6-4_aurora.png` }); }
-  // 6-8 finale: 3 lives, death costs a life, 0 lives -> OUT OF LIGHT, RETRY resets
+  { const v = await pg.evaluate(() => ({ aur: (window.__pp.aurV || []).length, hail: (window.__pp.hails || []).length, mtn: (window.__pp.mtnV || []).length }));
+    ok(v.aur === 0 && v.hail === 0, `6-1 renders no aurora boosts and no icicles ${JSON.stringify(v)}`); }
+  // generic: find, per level, a solver-route prefix that demonstrates each mechanic, then replay it in the browser
+  const DIRS = ['L', 'R', 'U', 'D'];
+  function findPrefix(n, pred) {
+    const def = CH[C6].levels[n], L = SIM.parseLevel(def);
+    const start = SIM.newState(L); const q = [[start, [], []]]; const seen = new Set();
+    while (q.length) { const [st, seq, evs] = q.shift();
+      if (seq.length > 14) continue;
+      for (const d of DIRS) { const r = SIM.simulate(L, st, d); if (!r.ok) continue;
+        const ne = evs.concat(r.events.map(e => Object.assign({ at: r.st.i + ',' + r.st.j }, e)));
+        const hit = pred(r, ne, st);
+        if (hit) return { seq: seq.concat(d), r, evs: ne, hit };
+        if (r.st.mode !== 'stuck') continue;
+        const k = r.st.i + ',' + r.st.j + '|' + r.st.snow + '|' + r.st.chill + '|' + r.st.crk; if (seen.has(k)) continue; seen.add(k);
+        q.push([r.st, seq.concat(d), ne]); } }
+    return null;
+  }
+  const cellOf = (L, i, j) => L.cells[j * L.w + i];
+  // 1) break-into-slot: full-speed snow break -> photon rests ON the broken block's tile
+  { let found = null, lvl = -1;
+    for (let n = 0; n < 8 && !found; n++) { found = findPrefix(n, (r, evs) => { const b = r.events.find(e => e.type === 'snowbreak'); if (!b || r.st.mode !== 'stuck') return null;
+        return (r.st.i === b.i && r.st.j === b.j) ? { b } : null; }); if (found) lvl = n; }
+    ok(!!found, `break-into-slot: found a full-speed snow break in 6-${lvl + 1} via ${found && found.seq.join('')}`);
+    if (found) { await load(`?unlock&ch=6&level=${lvl + 1}&nointro`);
+      const s = await play(found.seq); const b = found.hit.b;
+      const gone = await pg.evaluate((k) => window.__pp.snowV[k].o.getOpacity() < 1, b.k);
+      ok(s.mode === 'stuck' && s.i === b.i && s.j === b.j && gone, `break-into-slot: snow block at ${b.i},${b.j} burst and the photon rests inside its slot (${s.i},${s.j}); block gone on screen ${gone}`);
+      await sleep(150); await pg.screenshot({ path: `${outdir}/${tag}_break_into_slot.png` });
+      // from inside the slot a perpendicular swipe is possible (not trapped)
+      const L = SIM.parseLevel(CH[C6].levels[lvl]); let moved = null;
+      for (const d of DIRS) { const before = (await S()).log.length; await act(d); const t = await settle(); if (`${t.i},${t.j}` !== `${b.i},${b.j}` || t.state !== 'play') { moved = d + '->' + t.i + ',' + t.j + '/' + t.state; break; } }
+      ok(!!moved, `break-into-slot: from inside the slot the photon can move on (${moved})`); } }
+  // 2) chilled: stops BEFORE the snow block, block intact
+  { let found = null, lvl = -1;
+    for (let n = 0; n < 8 && !found; n++) { found = findPrefix(n, (r) => r.events.some(e => e.type === 'clink') && r.st.mode === 'stuck' ? {} : null); if (found) lvl = n; }
+    ok(!!found, `chilled clink: found a chilled hit on snow in 6-${lvl + 1} via ${found && found.seq.join('')}`);
+    if (found) { await load(`?unlock&ch=6&level=${lvl + 1}&nointro`); const s = await play(found.seq);
+      const cl = found.r.events.find(e => e.type === 'clink');
+      const vis = await pg.evaluate(() => window.__pp.snowV.filter(v => v.o.getOpacity() > 0).length);
+      ok(logHas(s, 'clink') && !logHas(s, 'snowbreak') && s.i === found.r.st.i && s.j === found.r.st.j && !(s.i === cl.i && s.j === cl.j) && vis === s.nSnow,
+        `chilled: photon clinks off the snow at ${cl.i},${cl.j} and stops before it at ${s.i},${s.j} (sim ${found.r.st.i},${found.r.st.j}); all ${vis}/${s.nSnow} snow blocks still intact`);
+      await pg.screenshot({ path: `${outdir}/${tag}_chilled_clink.png` }); } }
+  // 3) angled mountains deflect 90 degrees
+  { let found = null, lvl = -1;
+    for (let n = 0; n < 8 && !found; n++) { found = findPrefix(n, (r) => r.events.some(e => e.type === 'deflect') && r.st.mode === 'stuck' ? {} : null); if (found) lvl = n; }
+    ok(!!found, `angled mountain: found a ricochet in 6-${lvl + 1} via ${found && found.seq.join('')}`);
+    if (found) { await load(`?unlock&ch=6&level=${lvl + 1}&nointro`);
+      const mtn = await pg.evaluate(() => (window.__pp.mtnV || []).length);
+      const s = await play(found.seq);
+      ok(mtn > 0 && logHas(s, 'deflect') && s.i === found.r.st.i && s.j === found.r.st.j, `angled mountains: ${mtn} snow-capped mountain wedges drawn; photon ricocheted 90 degrees and came to rest at ${s.i},${s.j} (sim ${found.r.st.i},${found.r.st.j})`);
+      await pg.screenshot({ path: `${outdir}/${tag}_mountain_ricochet.png` }); } }
+  // 4) cracked ice collapses after leaving; re-entering the crevasse is lethal; retry restores
+  { let found = null, lvl = -1, back = null;
+    for (let n = 0; n < 8 && !found; n++) { const L = SIM.parseLevel(CH[C6].levels[n]); if (!L.cracks2.length) continue;
+      // prefix that passes cracked ice, then stops where some swipe falls back into the collapsed crevasse
+      const outer = findPrefix(n, (r, evs, st) => { if (!(r.events.some(e => e.type === 'crack') && r.st.mode === 'stuck')) return null;
+        const Lp = SIM.parseLevel(CH[C6].levels[n]);
+        for (const d of DIRS) { const x = SIM.simulate(Lp, r.st, d); if (x.st.mode === 'dead' && x.st.deathType === 'crevasse') return { back: d }; }
+        return null; });
+      found = outer; if (found) lvl = n; }
+    ok(!!found, `cracked ice: found a pass over cracked ice in 6-${lvl + 1} via ${found && found.seq.join('')}`);
+    if (found) { await load(`?unlock&ch=6&level=${lvl + 1}&nointro`);
+      const before = await pg.evaluate(() => window.__pp.crkV.map(c => c.h.getOpacity() > 0));
+      const s = await play(found.seq);
+      const after = await pg.evaluate(() => window.__pp.crkV.map(c => c.h.getOpacity() > 0));
+      ok(logHas(s, 'crack') && before.every(x => !x) && after.some(x => x) && s.state === 'play', `cracked ice: intact at start (${JSON.stringify(before)}); after the photon left it, it collapsed into a crevasse ${JSON.stringify(after)}`);
+      await pg.screenshot({ path: `${outdir}/${tag}_crevasse.png` });
+      // go back into the collapsed crevasse
+      const opp = found.hit.back;
+      let t = await play([opp]);
+      ok(logHas(t, 'crevasse'), `crevasse: falling into the collapsed crevasse kills the photon (state ${t.state}, log ${t.log.filter(l => /crevasse|respawn/.test(l)).join(' | ')})`);
+      for (let k = 0; k < 60 && (await S()).state === 'dying'; k++) await sleep(100);
+      t = await S(); const restored = await pg.evaluate(() => window.__pp.crkV.map(c => c.h.getOpacity() > 0));
+      ok(t.state === 'play' && t.mode === 'stuck' && t.log.some(l => l.startsWith('respawn')), `crevasse: after falling in, the photon respawns cleanly at its last resting spot (state ${t.state}, at ${t.i},${t.j}; crevasses stay as they were at that checkpoint ${JSON.stringify(restored)})`); } }
+  // 5) powder snow areas spray snow
+  { let lvl = -1, seq = null;
+    for (let n = 0; n < 8 && !seq; n++) { const def = CH[C6].levels[n]; if (!(def.blizz && def.blizz.length)) continue;
+      const L = SIM.parseLevel(def); const r = analyze(def); let st = SIM.newState(L); const pre = [];
+      const inB = (i, j) => def.blizz.some(b => i >= b.i && i < b.i + b.w && j >= b.j && j < b.j + b.h);
+      for (const tok of r.win) { if (tok === 'w') continue; const x = SIM.simulate(L, st, tok[0]); st = x.st; pre.push(tok[0]); if (st.mode === 'stuck' && inB(st.i, st.j)) { seq = pre.slice(); lvl = n; break; } if (st.mode !== 'stuck') break; } }
+    ok(!!seq, `powder snow: route of 6-${lvl + 1} passes through a snow area via ${seq && seq.join('')}`);
+    if (seq) { await load(`?unlock&ch=6&level=${lvl + 1}&nointro`);
+      await pg.evaluate(() => { window.__sprayMax = 0; });
+      const moves = seq.slice(); await play(moves.slice(0, -1));
+      await act(moves[moves.length - 1]); let mx = 0;
+      for (let k = 0; k < 40; k++) { const c = await pg.evaluate(() => window.__pp.sprayN || 0); mx = Math.max(mx, c); await sleep(30); }
+      await pg.screenshot({ path: `${outdir}/${tag}_snow_spray.png` });
+      const parts = await pg.evaluate(() => window.__pp.parts.filter(p => /SnowPuff|SnowChunk|SnowSpray/.test(p.name || (p.o && p.o.getName && p.o.getName()) || '')).length).catch(() => -1);
+      ok(mx >= 2, `powder snow: flying through the snow area erupted a snow spray (spray bursts ${mx}, snow particles alive ${parts})`);
+      await settle(); } }
+  // 6) 6-8 finale: 3 lives, crevasse death costs a life, RETRY
   await load('?unlock&ch=6&level=8&nointro');
   { let s = await S(); ok(s.finale && s.lives === 3, `6-8 finale starts with 3 lives (finale ${s.finale}, lives ${s.lives})`);
-    await pg.screenshot({ path: `${outdir}/${tag}_6-8_finale_start.png` }); }
+    await pg.screenshot({ path: `${outdir}/${tag}_6-8_finale_start.png` });
+    let deaths = 0;
+    for (let d = 0; d < 3; d++) {
+      // find a crevasse death from the current state by BFS in the sim
+      const def = CH[C6].levels[7], L = SIM.parseLevel(def);
+      const cur = await pg.evaluate(() => { const G = window.__pp; return { i: G.st.i, j: G.st.j, snow: G.st.snow, chill: G.st.chill, crk: G.st.crk }; });
+      // replay: simply try sequences from current game state using sim clone
+      const st0 = await pg.evaluate(() => JSON.stringify(window.__pp.st));
+      const st = JSON.parse(st0); st.events = [];
+      let seq = null; const q = [[st, []]]; const seen = new Set();
+      while (q.length && !seq) { const [x, sq] = q.shift(); if (sq.length > 12) continue;
+        for (const dd of ['L', 'R', 'U', 'D']) { const r = SIM.simulate(L, x, dd); if (!r.ok) continue;
+          if (r.st.mode === 'dead' && r.st.deathType === 'crevasse') { seq = sq.concat(dd); break; }
+          if (r.st.mode !== 'stuck') continue;
+          const k = r.st.i + ',' + r.st.j + '|' + r.st.snow + '|' + r.st.chill + '|' + r.st.crk; if (seen.has(k)) continue; seen.add(k); q.push([r.st, sq.concat(dd)]); } }
+      if (!seq) { console.log(`INFO 6-8: no crevasse death reachable (life attempt ${d + 1})`); break; }
+      s = await play(seq); deaths++;
+      for (let k = 0; k < 80 && ['dying'].includes((await S()).state); k++) await sleep(100);
+      s = await S();
+      console.log(`INFO 6-8 crevasse death ${deaths} via ${seq.join('')}: state ${s.state}, lives ${s.lives}`);
+      if (s.state === 'over') break;
+    }
+    s = await S();
+    ok(deaths > 0 && s.lives === 3 - deaths, `6-8 finale: each crevasse fall costs a life (${deaths} falls, lives ${s.lives}, state ${s.state})`);
+    if (s.state !== 'over') { // lose remaining lives
+      for (let d = 0; d < 3 && (await S()).state !== 'over'; d++) {
+        const def = CH[C6].levels[7], L = SIM.parseLevel(def);
+        const st = JSON.parse(await pg.evaluate(() => JSON.stringify(window.__pp.st))); st.events = [];
+        let seq = null; const q = [[st, []]]; const seen = new Set();
+        while (q.length && !seq) { const [x, sq] = q.shift(); if (sq.length > 12) continue;
+          for (const dd of ['L', 'R', 'U', 'D']) { const r = SIM.simulate(L, x, dd); if (!r.ok) continue;
+            if (r.st.mode === 'dead') { seq = sq.concat(dd); break; }
+            if (r.st.mode !== 'stuck') continue;
+            const k = r.st.i + ',' + r.st.j + '|' + r.st.snow + '|' + r.st.chill + '|' + r.st.crk; if (seen.has(k)) continue; seen.add(k); q.push([r.st, sq.concat(dd)]); } }
+        if (!seq) break; await play(seq); for (let k = 0; k < 80 && (await S()).state === 'dying'; k++) await sleep(100);
+      } }
+    s = await S(); await sleep(800);
+    ok(s.state === 'over' && s.lives === 0, `6-8 finale: losing all 3 lives shows the game-over panel (state ${s.state}, lives ${s.lives})`);
+    await pg.screenshot({ path: `${outdir}/${tag}_6-8_game_over.png` });
+    await tapBtn('window.__pp.btnNext'); await sleep(1500); s = await S();
+    const L8 = SIM.parseLevel(CH[C6].levels[7]);
+    ok(s.state === 'play' && s.lives === 3 && s.level === 7 && s.log.includes('retry') && `${s.i},${s.j}` === L8.start.join(','), `6-8 finale: RETRY restarts the finale at the start with 3 lives ${JSON.stringify([s.state, s.lives, s.i, s.j])}`);
+  }
   // ---------------------------------------------------------------- chapters 1-5 still render as before (regression smoke)
   for (const [c, q, test] of [[0, '?ch=1&level=1&nointro', (s, st) => !s.scroll && !s.ice && st.mean > 8], [1, '?unlock&ch=2&level=1&nointro', (s, st) => s.dark && !s.ice && st.mean > 6],
                               [2, '?unlock&ch=3&level=1&nointro', (s, st) => s.sun && s.scroll && !s.ice && st.mean > 70], [3, '?unlock&ch=4&level=1&nointro', (s, st) => s.void && !s.ice && !s.iceSky && st.dark > 0.45],

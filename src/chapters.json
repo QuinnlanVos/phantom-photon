@@ -2339,322 +2339,316 @@
   "scroll": true,
   "levels": [
    {
-    "name": "Snow Day",
-    "hint": "Fly into a snow block at full speed and it bursts - only one per hit! Break through the snow walls to reach the exit.",
+    "name": "Snowdrift Slots",
+    "hint": "Smash snow blocks at full speed: you slide INTO the block's slot! From inside, turn into the row or column. Fly through deep snow and it sprays everywhere.",
     "map": [
      "#############",
-     "#..........E#",
+     "#..#.#......#",
+     "#N.#.#....N.#",
+     "######....N.#",
+     "#..#.E..#...#",
+     "#..#....##..#",
+     "#.N.N...###.#",
+     "#...N.......#",
+     "#**......N..#",
+     "#.#..N......#",
+     "#.#........N#",
+     "#.#........N#",
      "#...........#",
-     "#NNNNNN.NNNN#",
-     "#...........#",
-     "#*..........#",
-     "#...........#",
-     "#..NNNNNNN..#",
-     "#...........#",
-     "#...........#",
-     "#S..........#",
-     "#...........#",
+     "#.S#........#",
      "#############"
+    ],
+    "v3": true,
+    "blizz": [
+     {
+      "i": 1,
+      "j": 1,
+      "w": 11,
+      "h": 4
+     },
+     {
+      "i": 1,
+      "j": 10,
+      "w": 11,
+      "h": 4
+     }
     ]
    },
    {
-    "name": "Thin Ice",
-    "hint": "Glowing ice chills you and slows you down. Chilled, you only clink off snow! Slide along the snow, drop down the ice-free side, and hit it again at full speed.",
-    "map": [
-     "##############",
-     "#E...........#",
-     "#...........*#",
-     "#NNNNNNNNNNNN#",
-     "#............#",
-     "#IIIIII......#",
-     "#IIIIII......#",
-     "#............#",
-     "#S...........#",
-     "#............#",
-     "##############"
-    ]
-   },
-   {
-    "name": "Whiteout",
-    "hint": "A blizzard blankets the top of the mountain. Smash through the snowdrift barrier - one block per hit - and find your way through the whiteout.",
+    "name": "Mountain Ricochet",
+    "hint": "Angled mountains bounce you 90 degrees off their snowy slope; their flat backs stop you. Chain ricochets into snow blocks and step into their slots.",
     "map": [
      "###############",
-     "#..E..........#",
+     "#d.N.####....##",
+     "#...a#.#....E##",
+     "#....###c..*..#",
+     "#....#.....a..#",
+     "#...N#........#",
+     "########...N..#",
+     "#..........N..#",
      "#.............#",
-     "#.........NNNN#",
-     "#.........NNNN#",
-     "#............*#",
+     "#.....#.N.....#",
+     "#.NNN.#.NN...##",
+     "#..........*.##",
      "#.............#",
-     "#...NNNNNNN...#",
-     "#...NNNNNNN...#",
-     "#.............#",
-     "#.............#",
-     "#......#......#",
-     "#......#.....*#",
-     "#......#.....S#",
-     "#.............#",
+     "#.#....b....S.#",
+     "#.#.aNN.....N.#",
+     "#.#.....#.#...#",
      "###############"
     ],
+    "v3": true,
     "blizz": [
      {
       "i": 1,
       "j": 1,
       "w": 13,
       "h": 5
+     },
+     {
+      "i": 1,
+      "j": 11,
+      "w": 13,
+      "h": 5
      }
     ]
    },
    {
-    "name": "Northern Lights",
-    "hint": "Ice chills you, so the snow ahead will not break. Fly through a glowing Aurora Boost to thaw and surge forward - then smash the snow!",
+    "name": "Cold Snap",
+    "hint": "Blue slow ice chills you. Chilled, you clink off snow and stop BEFORE it. Rest off the ice to warm up, then hit the snow fast to land inside its slot.",
     "map": [
-     "###############",
-     "#E............#",
-     "#.............#",
-     "#NNNNNNN.NNNNN#",
-     "#.............#",
-     "#VVVVVVVVVVVVV#",
-     "#IIIIIIIIIIIII#",
-     "#IIIIIIIIIIIII#",
-     "#IIIIIIIIIIIII#",
-     "#.............#",
-     "#*............#",
-     "#S............#",
-     "#.............#",
-     "###############"
-    ]
-   },
-   {
-    "name": "Snowdrift Pass",
-    "hint": "Climb through two blizzards. Thick snowdrifts take one hit per layer, and the ice guards a shard - approach that snow from the ice-free side!",
-    "map": [
-     "#################",
-     "#E..............#",
-     "#...............#",
-     "#NNNNNNNNNNNNNNN#",
-     "#NNNNNNNNNNNNNNN#",
-     "#...............#",
-     "#*..............#",
-     "#.....#.........#",
-     "#.....#NNNNNNNNN#",
-     "#.....#NNNNNNNNN#",
-     "#.....#.........#",
-     "#.....#.........#",
-     "#NNNNNNNNN......#",
-     "#NNNNNNNNN......#",
-     "#...............#",
-     "#*..............#",
-     "#........IIII...#",
-     "#.........IIIN..#",
-     "#...............#",
-     "#..........#....#",
-     "#S.........#....#",
-     "#...............#",
-     "#################"
+     "################",
+     "#..E....#...N..#",
+     "#......N#......#",
+     "#.II....#......#",
+     "#.*..NN.#....I.#",
+     "#..N....#....I.#",
+     "#..NN.*........#",
+     "#..NN..........#",
+     "#......#.......#",
+     "#......#N.IISN.#",
+     "#......#..###.N#",
+     "#..II..#....##.#",
+     "#.....#.#...N.##",
+     "#.....#.#.....##",
+     "#.I#..#.###...##",
+     "####..#.###I...#",
+     "#..#.I...##....#",
+     "################"
     ],
+    "v3": true,
     "blizz": [
      {
       "i": 1,
       "j": 1,
-      "w": 15,
+      "w": 14,
       "h": 5
      },
      {
       "i": 1,
       "j": 12,
-      "w": 15,
-      "h": 3
+      "w": 14,
+      "h": 5
      }
     ]
    },
    {
-    "name": "Aurora Pass",
-    "hint": "Ice chills you before the snow. Find the Aurora Boost to thaw mid-flight, then break through. Mind the falling icicles!",
+    "name": "Cracking Glacier",
+    "hint": "Cracked ice holds you once. The moment you leave it, it shatters into a deadly crevasse - never come back across it!",
     "map": [
-     "#################",
-     "#E..............#",
-     "#...............#",
-     "#NNNNNNNNNNNNNNN#",
-     "#NNNNNNNNNNNNNNN#",
-     "#...............#",
-     "#*..............#",
-     "#.........VVVVVV#",
-     "#...............#",
-     "#IIIIIIIIIIIIIII#",
-     "#IIIIIIIIIIIIIII#",
-     "#...............#",
-     "#.......#.......#",
-     "#..NNNNNNNNNNN..#",
-     "#...............#",
-     "#...............#",
-     "#NNNNNNNNNNNNNNN#",
-     "#...............#",
-     "#...........*...#",
-     "#####IIIIIII#####",
-     "#...............#",
-     "#S.........#....#",
-     "#..........#....#",
-     "#################"
+     "################",
+     "#..E....#...N..#",
+     "#...F..N#......#",
+     "#.IIF...#......#",
+     "#.*..NN.#....I.#",
+     "#..N....#....I.#",
+     "#..NN.*........#",
+     "#..NN..........#",
+     "#......#.......#",
+     "#......#N.IISN.#",
+     "#......#..###.N#",
+     "#..II..#....##.#",
+     "#.....#.#...N.##",
+     "#.....#.#.....##",
+     "#.I#..#.###...##",
+     "####..#.###I...#",
+     "#..#.I...##....#",
+     "################"
     ],
+    "v3": true,
     "blizz": [
      {
       "i": 1,
       "j": 1,
-      "w": 15,
-      "h": 6
-     }
-    ],
-    "period": 4,
-    "hail": [
+      "w": 14,
+      "h": 5
+     },
      {
       "i": 1,
-      "j": 14,
-      "w": 15,
-      "h": 1,
-      "d": "D",
-      "n": 1,
-      "phase": 0.5,
-      "safe": 0.6
+      "j": 12,
+      "w": 14,
+      "h": 5
+     }
+    ]
+   },
+   {
+    "name": "Frostbound Peaks",
+    "hint": "Mountains, snow slots and slow ice. Plan your speed: chilled you stop before snow, fast you land inside it.",
+    "map": [
+     "###############",
+     "####.#d..#b#.##",
+     "###..#.#.c..E##",
+     "#.####.Nc..*..#",
+     "#...##.#...N..#",
+     "#...###.....#.#",
+     "##..####.a.N..#",
+     "####a......N..#",
+     "#.#.##....#...#",
+     "##.#....N.....#",
+     "#.#c#...N##.###",
+     "#....dc..##*.N#",
+     "#..#.##..c....#",
+     "###..##b....SN#",
+     "#.###b##....NN#",
+     "#.#..#..####..#",
+     "###############"
+    ],
+    "v3": true,
+    "blizz": [
+     {
+      "i": 1,
+      "j": 1,
+      "w": 13,
+      "h": 5
+     },
+     {
+      "i": 1,
+      "j": 11,
+      "w": 13,
+      "h": 5
      }
     ],
     "long": true
    },
    {
-    "name": "Frostbite Hollow",
-    "hint": "Two ice fields, a hidden alcove and thick snowdrifts. Slide along the snow to reach the aurora, then smash your way up.",
+    "name": "Crevasse Corridor",
+    "hint": "Multi-bounce mountain corridors, snow carved in the right order, and cracked ice that collapses behind you.",
     "map": [
-     "##################",
-     "#E...............#",
-     "#................#",
-     "#NNNNNNNNNNNNNNNN#",
-     "#................#",
-     "#VVVVVVVVVVVVVVVV#",
-     "#................#",
-     "#IIIIIIIIIIIIIIII#",
-     "#................#",
-     "#..........#.....#",
-     "#..........#....*#",
-     "#NNNNNNNNNN#.....#",
-     "#NNNNNNNNNN#.....#",
-     "#..........#.....#",
-     "#..........#.....#",
-     "#................#",
-     "#...NNNNNNNNNN...#",
-     "#................#",
-     "#*...............#",
-     "#IIIIIIIII.......#",
-     "#IIIIIIIII.......#",
-     "#................#",
-     "#S...............#",
-     "#................#",
-     "##################"
+     "################",
+     "###E##.#..##..##",
+     "##.F.###N...##.#",
+     "##.I#####.....F#",
+     "#.*.#IN##.##NN.#",
+     "#......##.F.##.#",
+     "######*...F..###",
+     "#.#.#I#.N....###",
+     "#N....I#...F#.##",
+     "#####.I#NcIFSNF#",
+     "#..#####.F.##.##",
+     "#..F####....#.I#",
+     "#.###..##F..#.##",
+     "##..#FN##.F..d##",
+     "###.#....##....#",
+     "###F..F###.##a.#",
+     "#....F.....###.#",
+     "################"
     ],
+    "v3": true,
     "blizz": [
      {
       "i": 1,
       "j": 1,
-      "w": 16,
-      "h": 4
+      "w": 14,
+      "h": 5
      },
      {
       "i": 1,
-      "j": 16,
-      "w": 16,
-      "h": 3
+      "j": 12,
+      "w": 14,
+      "h": 5
      }
     ],
-    "period": 4,
-    "hail": [
+    "long": true
+   },
+   {
+    "name": "Winter Labyrinth",
+    "hint": "Every winter trick together: snow slots, angled mountains, slow ice, deep snow and collapsing crevasses.",
+    "map": [
+     "################",
+     "###E##.#..##..##",
+     "##.F.###N...##.#",
+     "##.I#####.....F#",
+     "#.*.#IN##.##NN.#",
+     "#......##.F.##.#",
+     "######*...F..###",
+     "#.#.#I#.N....###",
+     "#N....I#...F#.##",
+     "#####.I#N.IFSNF#",
+     "#..#####.F.##.##",
+     "#..F####....#.I#",
+     "#.###..##F..#.##",
+     "##..#FN##.F...##",
+     "###.#....##....#",
+     "###F..F###.##..#",
+     "#....F.....###.#",
+     "################"
+    ],
+    "v3": true,
+    "blizz": [
      {
       "i": 1,
-      "j": 14,
-      "w": 10,
-      "h": 1,
-      "d": "D",
-      "n": 1,
-      "phase": 0.25,
-      "safe": 0.6
+      "j": 1,
+      "w": 14,
+      "h": 5
+     },
+     {
+      "i": 1,
+      "j": 12,
+      "w": 14,
+      "h": 5
      }
     ],
     "long": true
    },
    {
     "name": "Heart of Winter",
-    "hint": "Grand finale - only 3 lives! Snow blocks, slow ice, blizzards, auroras and falling icicles. Break through the Heart of Winter!",
+    "hint": "FINALE - 3 lives! The Heart of Winter: mountains, snow slots, slow ice, blizzards and crevasses. Choose every step with care.",
     "map": [
-     "##################",
-     "#E...............#",
-     "#................#",
-     "#NNNNNNNNNNNNNNNN#",
-     "#................#",
-     "#VVVVVVVVVVVVVVVV#",
-     "#................#",
-     "#IIIIIIIIIIIIIIII#",
-     "#................#",
-     "#..........#.....#",
-     "#..........#.....#",
-     "#..........#.....#",
-     "#NNNNNNNNNN#.....#",
-     "#NNNNNNNNNN#.....#",
-     "#..........#.....#",
-     "#................#",
-     "#................#",
-     "#................#",
-     "#..NNNNNNNNNNNN..#",
-     "#..NNNNNNNNNNNN..#",
-     "#................#",
-     "#...............*#",
-     "#................#",
-     "#................#",
-     "#NNNNNNNNNNNNNNNN#",
-     "#................#",
-     "#................#",
-     "#IIIIIII.........#",
-     "#IIIIIII.........#",
-     "#................#",
-     "#S...............#",
-     "#................#",
-     "##################"
+     "################",
+     "###E##.#..##..##",
+     "##.F.###N...##.#",
+     "##.I#####.....F#",
+     "#.*.#IN##.##NN.#",
+     "#......##.F.##.#",
+     "######*.b.F..###",
+     "#.#.#I#.N....###",
+     "#N....I#c..F#.##",
+     "#####.I#N.IFSNF#",
+     "#..#####.F.##.##",
+     "#..F####....#.I#",
+     "#.###..##F..#.##",
+     "##..#FN##.F...##",
+     "###.#....##....#",
+     "###F..F###.##..#",
+     "#....F.....###.#",
+     "################"
     ],
+    "v3": true,
     "blizz": [
      {
       "i": 1,
       "j": 1,
-      "w": 16,
-      "h": 4
+      "w": 14,
+      "h": 5
      },
      {
       "i": 1,
-      "j": 17,
-      "w": 16,
+      "j": 12,
+      "w": 14,
       "h": 5
      }
     ],
-    "period": 4,
-    "hail": [
-     {
-      "i": 1,
-      "j": 16,
-      "w": 16,
-      "h": 1,
-      "d": "D",
-      "n": 1,
-      "phase": 0.5,
-      "safe": 0.6
-     },
-     {
-      "i": 1,
-      "j": 23,
-      "w": 16,
-      "h": 1,
-      "d": "D",
-      "n": 1,
-      "phase": 0,
-      "safe": 0.6
-     }
-    ],
-    "long": true,
-    "finale": true
+    "finale": true,
+    "long": true
    }
   ]
  }

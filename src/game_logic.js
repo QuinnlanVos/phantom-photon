@@ -605,7 +605,58 @@ function setupIce(CHP, def, gi) {
     const nf = LIB.lite ? 10 : Math.min(70, Math.round(b.w * b.h * 0.9));
     for (let q = 0; q < nf; q++) { const f = add('Snowflake', rand(b.x0, b.x1), rand(b.y0, b.y1), 27, true); f.setScale(rand(0.25, 0.55)); flakes.push({ o: f, x: f.getX(), y: f.getY(), v: rand(160, 300), ph: rand(0, 6.28) }); }
     const edge = add('Soft', (b.x0 + b.x1) / 2, b.y1, 25, true); edge.setScaleX((b.x1 - b.x0) / 256 * 1.2); edge.setScaleY(0.35); edge.setColor('200;225;255');
-    G.blizV.push({ b, mist, flakes, edge }); }
+    const powder = [];   // v3: deep packed powder snow covering the heavy-snowfall area, plus a frosty dashed border
+    for (let pj = 0; pj < b.h; pj++) for (let pi = 0; pi < b.w; pi++) { const o = add('Powder', b.x0 + (pi + 0.5) * T, b.y0 + (pj + 0.5) * T, 1, false); o.setScale(0.5); o.setOpacity(120); powder.push(o); }
+    const border = [];
+    for (let pi = 0; pi < b.w * 2; pi++) for (const yy of [b.y0, b.y1]) { if (pi % 2) continue; const o = add('Soft', b.x0 + (pi + 0.5) * T / 2, yy, 2, true); o.setScale(0.07); o.setColor('235;248;255'); border.push(o); }
+    for (let pj = 0; pj < b.h * 2; pj++) for (const xx of [b.x0, b.x1]) { if (pj % 2) continue; const o = add('Soft', xx, b.y0 + (pj + 0.5) * T / 2, 2, true); o.setScale(0.07); o.setColor('235;248;255'); border.push(o); }
+    G.blizV.push({ b, mist, flakes, edge, powder, border }); }
+  // ---- Frozen Light v3: angled snow-capped mountains (ramp tiles), cracked glacial ice, powder-snow patches
+  G.mtnV = []; G.crkV = []; G.powderV = []; G.snowPrev = null; G.snowAcc = 0; G.sprayN = 0;
+  if (G.ice) for (let j = 0; j < L.h; j++) for (let i = 0; i < L.w; i++) { const t = L.cells[j * L.w + i];
+    if ('abcd'.includes(t)) { const o = add('Mountain' + t.toUpperCase(), cc(i), cc(j), 4, false); o.setScale(0.5); G.mtnV.push({ o, i, j, t }); }
+    else if (t === 'F') { const o = add('CrackedIce', cc(i), cc(j), 2, false); o.setScale(0.5);
+      const h = add('Crevasse', cc(i), cc(j), 1, false); h.setScale(0.5); h.setOpacity(0);
+      const g = add('Soft', cc(i), cc(j), 2, true); g.setColor('110;200;255'); g.setScale(0.24); g.setOpacity(70);
+      G.crkV.push({ o, h, g, i, j, k: L.crkK[j * L.w + i], broken: false, t: 0, ph: rand(0, 6.28) }); } }
+}
+// Frozen Light v3: powder-snow wake (snow erupts and sprays everywhere while the photon flies through a snow area)
+function inPowder(x, y) { for (const b of (L.blizz || [])) if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) return true; return false; }
+function snowWake(dt) {
+  const st = G.st, x = G.vis.x, y = G.vis.y;
+  const prev = G.snowPrev; G.snowPrev = [x, y];
+  if (!prev || st.mode !== 'fly' || !(L.blizz && L.blizz.length)) return;
+  const dx = x - prev[0], dy = y - prev[1], d = Math.hypot(dx, dy);
+  if (d < 0.5 || d > T * 3) return;
+  if (!inPowder(x, y)) return;
+  G.snowAcc += d; const stepL = LIB.lite ? 26 : 13;
+  const ux = dx / d, uy = dy / d, px = -uy, py = ux;
+  while (G.snowAcc >= stepL) { G.snowAcc -= stepL; G.sprayN++;
+    // carved wake: soft disturbed snow behind the photon
+    part('SnowPuff', x - ux * 14 + rand(-6, 6), y - uy * 14 + rand(-6, 6), { normal: true, vx: -ux * 20 + rand(-15, 15), vy: -uy * 20 + rand(-15, 15), life: rand(0.6, 1.0), s0: 0.35, s1: 0.95, drag: 2, color: '235;245;255', a0: 150, z: 24 });
+    // billowing snow clouds kicked up on both sides
+    for (const s of [-1, 1]) { part('SnowPuff', x + px * s * 10, y + py * s * 10, { normal: true, vx: px * s * rand(70, 150) - ux * 40, vy: py * s * rand(70, 150) - uy * 40 - 20, life: rand(0.55, 0.95), s0: 0.3, s1: rand(0.8, 1.2), drag: 2.2, color: '245;250;255', a0: 200, z: 26 }); }
+    // flying snow chunks / flakes spraying outward to both sides
+    const n = LIB.lite ? 2 : 4;
+    for (let q = 0; q < n; q++) { const s = q % 2 ? 1 : -1, sp = rand(120, 300), back = rand(20, 120);
+      part('SnowChunk', x, y, { normal: true, vx: px * s * sp - ux * back, vy: py * s * sp - uy * back - rand(20, 90), grav: 380, life: rand(0.45, 0.8), s0: rand(0.35, 0.7), s1: 0.12, drag: 1.2, spin: rand(-500, 500), z: 28 }); }
+    for (let q = 0; q < (LIB.lite ? 2 : 5); q++) { const s = q % 2 ? 1 : -1, a = Math.atan2(py * s, px * s) + rand(-0.7, 0.7), sp = rand(80, 260);
+      part('SnowSpray', x, y, { normal: true, vx: Math.cos(a) * sp - ux * 30, vy: Math.sin(a) * sp - uy * 30, life: rand(0.5, 0.9), s0: rand(0.3, 0.6), s1: 0.1, drag: 1.5, spin: rand(-300, 300), z: 28 }); }
+  }
+}
+function updateIce3(rdt) {
+  if (!G.ice) return;
+  snowWake(rdt);
+  for (const m of G.mtnV || []) { m.o.setScale(0.5); }
+  for (const cv of G.crkV || []) { const broken = (G.st.crk || '')[cv.k] === '1';
+    if (broken && !cv.broken) { cv.broken = true; cv.t = 0; cv.o.setOpacity(0); cv.h.setOpacity(255);
+      // the cracked ice shatters: shards tumble down into the dark
+      for (let q = 0; q < (LIB.lite ? 6 : 12); q++) part('IceShard', cc(cv.i) + rand(-18, 18), cc(cv.j) + rand(-18, 18), { normal: true, vx: rand(-70, 70), vy: rand(-160, -40), grav: 700, life: rand(0.5, 0.9), s0: rand(0.35, 0.65), s1: 0.15, drag: 0.5, spin: rand(-400, 400), z: 22 });
+      for (let q = 0; q < 4; q++) part('SnowPuff', cc(cv.i) + rand(-14, 14), cc(cv.j) + rand(-10, 10), { normal: true, vx: rand(-30, 30), vy: rand(-50, -10), life: 0.7, s0: 0.25, s1: 0.6, drag: 2, color: '210;235;255', a0: 170, z: 23 });
+      ring(cc(cv.i), cc(cv.j), 0.9, [150, 220, 255]); G.shake = Math.max(G.shake, 3); G.log.push('crack-break ' + cv.k); }
+    if (!broken && cv.broken) { cv.broken = false; cv.h.setOpacity(0); }      // respawn / retry restored the ice
+    if (cv.broken) { cv.t += rdt; cv.h.setScale(0.5 * Math.min(1, 0.9 + cv.t * 0.5)); cv.g.setOpacity(0); }
+    else { cv.o.setOpacity(225 + 30 * Math.sin(G.time * 2.2 + cv.ph)); cv.g.setOpacity(55 + 30 * Math.sin(G.time * 2.2 + cv.ph)); } }
 }
 function iceToast(key, text, dur, color) { if (G.iceFirst[key + G.chapter + ':' + G.level]) return; G.iceFirst[key + G.chapter + ':' + G.level] = 1; showToast(text, dur, color); }
 function rbToast(key, text, dur, color) { if (G.rbFirst[key + G.level] && key !== 'prism') return; G.rbFirst[key + G.level] = 1; showToast(text, dur, color); }
@@ -787,6 +838,11 @@ function handleEvent(e) {
     if (e.side && !(e.mover >= 0)) { const [px, py] = [e.i + dx, e.j + dy]; if (SIM.cell(L, px, py) === 'P') { for (const p of G.pads) if (p.i === px && p.j === py) p.boost = 1; showToast('TAP TO LAUNCH', 1.6, '255;120;220'); } }
   } else if (e.type === 'deflect') {
     sparks(e.x, e.y, 0, 0, 10, '190;120;255', 260); ring(e.x, e.y, 0.45, [190, 120, 255]); G.shake = Math.max(G.shake, 2);
+    if (G.ice) {   // angled mountain ricochet: crisp icy spark + snow-spray burst
+      for (let q = 0; q < (LIB.lite ? 6 : 14); q++) { const a = rand(0, 6.28), v = rand(80, 300); part('Spark', e.x, e.y, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.25, 0.5), s0: rand(0.3, 0.6), s1: 0, drag: 3, color: q % 2 ? '180;235;255' : '255;255;255', z: 29 }); }
+      for (let q = 0; q < (LIB.lite ? 4 : 9); q++) { const a = rand(0, 6.28), v = rand(60, 220); part('SnowChunk', e.x, e.y, { normal: true, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, grav: 300, life: rand(0.4, 0.7), s0: rand(0.3, 0.6), s1: 0.1, drag: 1.5, spin: rand(-400, 400), z: 28 }); }
+      for (let q = 0; q < 3; q++) part('SnowPuff', e.x + rand(-10, 10), e.y + rand(-10, 10), { normal: true, vx: rand(-40, 40), vy: rand(-60, -10), life: 0.6, s0: 0.25, s1: 0.7, drag: 2, color: '245;250;255', a0: 190, z: 26 });
+      ring(e.x, e.y, 0.7, [200, 240, 255]); flashLight(e.x, e.y, 120, '170;225;255', 0.6); }
     G.squash = 0.5; G.squashAxis = (e.dir === 'L' || e.dir === 'R') ? 'y' : 'x'; G.log.push('deflect ' + e.dir);
     flashLight(e.x, e.y, 130, '120;70;200', 0.6);
   } else if (e.type === 'mirror') {
@@ -882,7 +938,7 @@ function handleEvent(e) {
     const got = G.shards.filter((s) => s.got).length;
     LIB.complete(G.chapter, G.level, got, G.shards.length, G.moves); G.saved = true;
     G.log.push('saved ' + LIB.id(G.chapter, G.level) + ' ' + got + '/' + G.shards.length);
-  } else if (e.type === 'swallow' || e.type === 'lost' || e.type === 'burn' || e.type === 'crush' || e.type === 'rock' || e.type === 'dust' || e.type === 'hail') {
+  } else if (e.type === 'swallow' || e.type === 'lost' || e.type === 'burn' || e.type === 'crush' || e.type === 'rock' || e.type === 'dust' || e.type === 'hail' || e.type === 'crevasse') {
     G.state = 'dying'; G.dieT = 0; G.deaths++; G.dieFrom = [st.x, st.y]; G.dieHole = e.type === 'swallow' ? [e.x, e.y] : null; G.dieType = e.type;
     G.log.push(e.type); G.shake = Math.max(G.shake, 6);
     if (G.finale && G.lives > 0) { G.lives--; G.lifeFx[G.lives] = 1; G.log.push('life-lost ' + G.lives); }
@@ -895,6 +951,9 @@ function handleEvent(e) {
       for (const s of G.stars) if (Math.hypot(s.x - st.x, s.y - st.y) < T * 2) s.flare = 1;
       showToast('BURNED UP', 1.2, '255;160;80');
     }
+    if (e.type === 'crevasse') {   // fell into a collapsed glacial crevasse
+      for (let q = 0; q < 16; q++) { const a = rand(0, 6.28), v = rand(40, 200); part('IceShard', st.x, st.y, { normal: true, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, grav: 600, life: rand(0.5, 0.9), s0: rand(0.3, 0.6), s1: 0.1, drag: 0.6, spin: rand(-400, 400), z: 28 }); }
+      ring(st.x, st.y, 1.0, [120, 200, 255]); showToast('FELL INTO THE CREVASSE!', 1.2, '150;215;255'); }
     if (e.type === 'crush') { sparks(st.x, st.y, 0, 0, 24, '120;255;210', 380); ring(st.x, st.y, 0.9, [120, 255, 210]); showToast('CRUSHED', 1.2, '120;255;210'); }
     if (e.type === 'lost') showToast('LOST IN THE VOID', 1.2, '150;180;255');
     if (e.type === 'rock') {     // shattered on an asteroid: white-hot burst + tumbling rock chips
@@ -1448,6 +1507,7 @@ if (G.ice && G.snowV) {   // Frozen Light v2 visuals
     av.o.setColor(pu > 0.5 ? '120;255;190' : '150;255;210'); av.o.setScale(0.5 * (1 + 0.06 * Math.sin(av.ph * 2.5))); av.o.setOpacity(200 + 55 * pu);
     av.o2.setScale(0.42 * (1 + 0.08 * Math.cos(av.ph * 2))); av.o2.setOpacity(120 + 80 * (1 - pu)); av.o2.setAngle(av.ph * 25); av.o.setAngle(-av.ph * 15);
     if (!LIB.lite && Math.random() < rdt * 8) part('Spark', cc(av.i) + rand(-20, 20), cc(av.j) + rand(0, 20), { vx: rand(-15, 15), vy: rand(-70, -30), life: 0.7, s0: 0.3, s1: 0, drag: 0.5, color: Math.random() < 0.5 ? '120;255;190' : '200;140;255', z: 6 }); }
+  updateIce3(rdt);
   // blizzard zones: swirling diagonal snowfall + whiteout mist; the photon's warmth parts the storm in a small radius
   for (const bv of G.blizV) { const b = bv.b;
     for (const f of bv.flakes) { f.y += f.v * rdt; f.x -= f.v * 0.45 * rdt + Math.sin(G.time * 2 + f.ph) * 30 * rdt;
@@ -1455,8 +1515,9 @@ if (G.ice && G.snowV) {   // Frozen Light v2 visuals
       f.o.setPosition(f.x, f.y); const dd = Math.hypot(f.x - G.vis.x, f.y - G.vis.y); f.o.setOpacity(235 * (dd < 70 ? 0.45 + 0.55 * dd / 70 : 1)); }
     for (const m of bv.mist) { const x = m.x + Math.sin(G.time * 0.7 + m.ph) * 10, y = m.y + Math.cos(G.time * 0.5 + m.ph) * 6; m.o.setPosition(x, y);
       const dd = Math.hypot(x - G.vis.x, y - G.vis.y), clear = dd < 150 ? 0.35 + 0.65 * (dd / 150) : 1;
-      m.o.setOpacity((LIB.lite ? 150 : 185) * clear * (0.9 + 0.1 * Math.sin(G.time * 1.3 + m.ph))); }
-    bv.edge.setOpacity(70 + 30 * Math.sin(G.time * 1.1)); }
+      m.o.setOpacity((LIB.lite ? 40 : 55) * clear * (0.9 + 0.1 * Math.sin(G.time * 1.3 + m.ph))); }
+    bv.edge.setOpacity(70 + 30 * Math.sin(G.time * 1.1));
+    for (const p of bv.powder || []) p.setOpacity(G.ice ? 255 : 0); }
   // chilled photon: frosty blue aura + trailing ice crystals; aurora surge: shimmering ribbon trail
   G.chillK = lerp(G.chillK || 0, st.chill ? 1 : 0, 1 - Math.pow(0.01, rdt));
   G.auraK = lerp(G.auraK || 0, st.aura && st.mode === 'fly' ? 1 : 0, 1 - Math.pow(0.01, rdt));

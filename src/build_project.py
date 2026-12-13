@@ -94,7 +94,7 @@ objects = [
     one("IceSky", "sky_ice.png", False), one("Aurora", "aurora.png"), one("Snowflake", "snowflake.png"),
     sprite("Lantern", [("Off", ["lantern_off.png"], 1), ("On", ["lantern_on.png"], 1)]),
     one("IceBlock", "ice_block.png"), one("Glacier", "glacier.png"), one("Crack", "crack.png"),
-    sprite("Waterfall", [("Flow", [f"waterfall_{k}.png" for k in range(4)], 0.07)]), one("SunShaft", "sun_shaft.png"), one("IceShard", "ice_shard.png"), one("LifeIcon", "life_icon.png"), one("Crown", "crown.png"), one("Bolt", "bolt.png"), one("Icicle", "icicle.png"), one("SnowBlock", "snow_block.png"), one("SlowIce", "slow_ice.png"), one("AuroraBoost", "aurora_boost.png"), one("Mist", "mist.png"), one("SnowChunk", "snow_chunk.png"),
+    sprite("Waterfall", [("Flow", [f"waterfall_{k}.png" for k in range(4)], 0.07)]), one("SunShaft", "sun_shaft.png"), one("IceShard", "ice_shard.png"), one("LifeIcon", "life_icon.png"), one("Crown", "crown.png"), one("Bolt", "bolt.png"), one("Icicle", "icicle.png"), one("SnowBlock", "snow_block.png"), one("MountainA", "mountain_a.png"), one("MountainB", "mountain_b.png"), one("MountainC", "mountain_c.png"), one("MountainD", "mountain_d.png"), one("CrackedIce", "cracked_ice.png"), one("Crevasse", "crevasse.png"), one("Powder", "powder.png"), one("SnowPuff", "snow_puff.png"), one("SnowSpray", "snow_spray.png"), one("SlowIce", "slow_ice.png"), one("AuroraBoost", "aurora_boost.png"), one("Mist", "mist.png"), one("SnowChunk", "snow_chunk.png"),
     {"assetStoreId": "", "name": "Light", "type": "Lighting::LightObject", "variables": [], "effects": [], "behaviors": [],
      "content": {"radius": 100, "color": "255;255;255", "debugMode": False, "texture": ""}},
 ]
