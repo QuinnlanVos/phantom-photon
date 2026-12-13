@@ -30,6 +30,179 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const mk = (name, layer, x, y, z, blend) => C.mk(name, layer, x, y, z, blend);
 const del = (o) => C.del(o);
 
+// ------------------------------------------------------------------ CHAPTER INTRO PREVIEW (polish): juicy themed 4s card when a chapter begins
+const INTRO_SUB = ['AWAKEN THE LIGHT', 'DARE THE DARKNESS', 'RIDE THE SOLAR WINDS', 'BRAVE THE COSMIC STORM', 'CHASE THE RAINBOW', 'BRAVE THE HEART OF WINTER'];
+const INTRO_TH = [
+  { bg: '3;8;26', acc: '120;240;255', acc2: '255;90;210', title: '170;245;255' },
+  { bg: '5;3;16', acc: '190;130;255', acc2: '255;150;80', title: '220;190;255' },
+  { bg: '64;26;8', acc: '255;205;90', acc2: '255;140;60', title: '255;230;150' },
+  { bg: '4;5;12', acc: '255;160;90', acc2: '255;230;190', title: '255;215;170' },
+  { bg: '70;40;128', acc: '255;130;230', acc2: '120;235;255', title: '255;255;255' },
+  { bg: '3;10;30', acc: '110;255;200', acc2: '185;125;255', title: '205;255;240' },
+];
+const INTRO_DUR = 4.0, INTRO_SKIP_AT = 0.8, INTRO_OUT = 0.4;
+function ip(th, name, x, y, z, blend) { const o = mk(name, 'UI', x, y, z, blend !== false); o.__ip = true; th.objs.push(o); return o; }
+function startIntro(c) {
+  const th = INTRO_TH[c] || INTRO_TH[0], lite = LIB.lite;
+  const I = G.intro = { c, t: 0, out: 0, skip: false, objs: [], fx: [], th, done: {} };
+  G.introCount = (G.introCount || 0) + 1; G.log.push('intro-start ' + (c + 1));
+  I.bg = ip(I, 'Flash', 0, 0, 210, false); I.bg.setColor(th.bg);
+  I.glowA = ip(I, 'Soft', 0, 0, 211); I.glowA.setColor(th.acc);
+  I.glowB = ip(I, 'Soft', 0, 0, 211); I.glowB.setColor(th.acc2);
+  const N = lite ? 0.5 : 1;
+  if (c === 0) {          // Awakening: neon grid + cyan photon streaks
+    I.grid = []; const gx = 9, gy = 16;
+    for (let k = 0; k <= gx; k++) { const o = ip(I, 'Flash', 0, 0, 212); o.setColor(k % 3 ? th.acc : th.acc2); I.grid.push({ o, v: true, k: k / gx }); }
+    for (let k = 0; k <= gy; k++) { const o = ip(I, 'Flash', 0, 0, 212); o.setColor(k % 3 ? th.acc : th.acc2); I.grid.push({ o, v: false, k: k / gy }); }
+    I.streaks = []; for (let k = 0; k < Math.round(16 * N); k++) { const o = ip(I, 'Beam', 0, 0, 213); o.setColor(k % 4 === 0 ? '255;255;255' : k % 3 ? th.acc : th.acc2);
+      I.streaks.push({ o, y: Math.random(), ph: Math.random(), sp: rand(0.55, 1.1), w: rand(0.5, 1.4) }); }
+    I.core = ip(I, 'OrbHalo', 0, 0, 214); I.core.setColor(th.acc); I.orb = ip(I, 'Orb', 0, 0, 215);
+    I.rings = [0, 1, 2].map(() => { const o = ip(I, 'RingW', 0, 0, 213); o.setColor(th.acc); return o; });
+  } else if (c === 1) {   // The Abyss: void, burning star, black-hole vortex rings
+    I.stars = []; for (let k = 0; k < Math.round(40 * N); k++) { const o = ip(I, 'SparkW', 0, 0, 212); o.setColor('220;220;255'); I.stars.push({ o, x: Math.random(), y: Math.random(), ph: rand(0, 6.28), s: rand(0.2, 0.5) }); }
+    I.bhGlow = ip(I, 'BhGlow', 0, 0, 213); I.bhGlow.setColor('190;120;255');
+    I.rings = [0, 1, 2].map((k) => { const o = ip(I, k === 2 ? 'BhRange' : 'BhSwirl', 0, 0, 214); o.setColor(k === 1 ? '255;150;210' : '170;130;255'); return o; });
+    I.disk = ip(I, 'BhDisk', 0, 0, 215); I.core = ip(I, 'BhCore', 0, 0, 216, false);
+    I.starGlow = ip(I, 'StarGlow', 0, 0, 213); I.starGlow.setColor('255;170;80');
+    I.star = ip(I, 'StarDisc', 0, 0, 214, false);
+    I.corona = ip(I, 'StarCorona', 0, 0, 213); I.corona.setColor('255;150;70');
+  } else if (c === 2) {   // Solar Winds: golden sunbeams, wind chevrons, embers
+    I.sun = ip(I, 'SunGlow', 0, 0, 212); I.sun.setColor('255;220;130');
+    I.rays = []; for (let k = 0; k < 12; k++) { const o = ip(I, 'SunShaft', 0, 0, 212); o.setColor(k % 2 ? '255;215;120' : '255;180;80'); I.rays.push(o); }
+    I.chevs = []; for (let k = 0; k < Math.round(18 * N) + 4; k++) { const o = ip(I, 'WindChev', 0, 0, 213); o.setColor(k % 3 ? '255;220;130' : '255;255;230');
+      I.chevs.push({ o, x: Math.random(), y: Math.random(), sp: rand(0.35, 0.8), s: rand(0.35, 0.7) }); }
+    I.embers = []; for (let k = 0; k < Math.round(34 * N); k++) { const o = ip(I, 'SparkW', 0, 0, 214); o.setColor(k % 2 ? '255;190;80' : '255;240;180');
+      I.embers.push({ o, x: Math.random(), y: Math.random(), sp: rand(0.08, 0.22), ph: rand(0, 6.28), s: rand(0.25, 0.6) }); }
+  } else if (c === 3) {   // Rocks from Space: drifting asteroids, meteor streaks, stardust
+    I.stars = []; for (let k = 0; k < Math.round(50 * N); k++) { const o = ip(I, 'PinStar', 0, 0, 212); I.stars.push({ o, x: Math.random(), y: Math.random(), ph: rand(0, 6.28) }); }
+    I.rocks = []; for (let k = 0; k < 7; k++) { const o = ip(I, 'Asteroid', 0, 0, 213, false); o.setAnimationName('A' + (k % 3 + 1)); I.rocks.push({ o, x: Math.random(), y: Math.random(), sp: rand(0.03, 0.09), rot: rand(-40, 40), a: rand(0, 360), s: rand(0.18, 0.42) }); }
+    I.mets = []; for (let k = 0; k < Math.round(9 * N) + 2; k++) { const o = ip(I, 'Beam', 0, 0, 214); o.setColor(k % 3 ? '255;190;110' : '255;255;240'); o.setAngle(125);
+      const hd = ip(I, 'Soft', 0, 0, 214); hd.setColor('255;220;160');
+      I.mets.push({ o, hd, ph: Math.random(), sp: rand(0.45, 0.8), x: Math.random() }); }
+  } else if (c === 4) {   // Song of Rainbows: rainbow arcs, prism refraction, rain shimmer
+    I.bows = [0, 1].map((k) => { const o = ip(I, 'Bow', 0, 0, 212, false); o.setAnimationName(k ? 'B3' : 'B1'); return o; });
+    I.prismGlow = ip(I, 'Soft', 0, 0, 213); I.prismGlow.setColor('255;200;255');
+    I.prism = ip(I, 'Prism', 0, 0, 214, false);
+    I.beams = RBSEQ.map((col) => { const o = ip(I, 'Beam', 0, 0, 213); o.setColor(col); return o; });
+    I.inBeam = ip(I, 'Beam', 0, 0, 213); I.inBeam.setColor('255;255;255');
+    I.rain = []; for (let k = 0; k < Math.round(46 * N); k++) { const o = ip(I, 'RainDrop', 0, 0, 213); o.setColor(RBSEQ[k % 6]); o.setAngle(12);
+      I.rain.push({ o, x: Math.random(), y: Math.random(), sp: rand(0.5, 1.0), s: rand(0.5, 1.0) }); }
+    I.spark = []; for (let k = 0; k < Math.round(24 * N); k++) { const o = ip(I, 'SparkW', 0, 0, 214); o.setColor(RBSEQ[k % 6]); I.spark.push({ o, x: Math.random(), y: Math.random(), ph: rand(0, 6.28) }); }
+  } else {                // Frozen Light: aurora curtains, blizzard snow, crystal glints
+    I.aur = []; for (let k = 0; k < 4; k++) { const o = ip(I, 'Aurora', 0, 0, 212); o.setColor(k % 2 ? '180;120;255' : '90;255;190'); I.aur.push({ o, k }); }
+    I.mist = []; for (let k = 0; k < 5; k++) { const o = ip(I, 'Mist', 0, 0, 213, false); o.setColor('210;230;255'); I.mist.push({ o, k }); }
+    I.snow = []; for (let k = 0; k < Math.round(60 * N); k++) { const o = ip(I, 'Snowflake', 0, 0, 214); I.snow.push({ o, x: Math.random(), y: Math.random(), sp: rand(0.12, 0.3), ph: rand(0, 6.28), s: rand(0.3, 0.8) }); }
+    I.glints = []; for (let k = 0; k < Math.round(16 * N); k++) { const o = ip(I, 'SparkW', 0, 0, 215); o.setColor(k % 2 ? '200;240;255' : '255;255;255'); I.glints.push({ o, x: Math.random(), y: Math.random(), ph: rand(0, 6.28) }); }
+    I.boost = ip(I, 'AuroraBoost', 0, 0, 213); I.boost.setColor('120;255;200');
+  }
+  I.sweep = ip(I, 'Beam', 0, 0, 220); I.sweep.setColor('255;255;255');
+  I.flash = ip(I, 'Flash', 0, 0, 226, false); I.flash.setColor('255;255;255');
+  I.tCh = ip(I, 'HeadText', 0, 0, 222, false); I.tCh.setString('CHAPTER ' + (c + 1)); I.tCh.setColor(th.acc);
+  I.tTitle = ip(I, 'ChapterText', 0, 0, 222, false); I.tTitle.setString(LIB.CHAPTERS[c].name.toUpperCase()); I.tTitle.setColor(th.title);
+  I.tGlow = ip(I, 'ChapterText', 0, 0, 221); I.tGlow.setString(LIB.CHAPTERS[c].name.toUpperCase()); I.tGlow.setColor(th.acc);
+  I.tSub = ip(I, 'SubText', 0, 0, 222, false); I.tSub.setString(INTRO_SUB[c] || ''); I.tSub.setColor('235;245;255');
+  I.line = ip(I, 'Flash', 0, 0, 222); I.line.setColor(th.acc);
+  I.tSkip = ip(I, 'SubText', 0, 0, 222, false); I.tSkip.setString('TAP TO SKIP'); I.tSkip.setColor('220;230;255');
+  for (const o of I.objs) o.setOpacity(0);
+}
+function skipIntro() { const I = G.intro; if (!I || I.skip || I.t < INTRO_SKIP_AT) return; I.skip = true; G.log.push('intro-skip ' + I.t.toFixed(2)); }
+function endIntro() {
+  const I = G.intro; if (!I) return;
+  for (const o of I.objs) del(o);
+  G.intro = null; G.log.push('intro-end'); G.flash = Math.max(G.flash, 0.35);
+  if (!G.timerOn && G.state === 'play') { G.timerOn = true; G.log.push('timer-start'); }
+}
+function introTapCheck() {
+  const I = G.intro; if (!I) return;
+  if (C.ptr.released && C.ptr.moved < 30 && !C.ptr.introUsed) skipIntro();
+}
+function updateIntro() {
+  const I = G.intro; if (!I) return;
+  const UW = C.UW, UH = C.UH, cx = UW / 2, cy = UH / 2, lite = LIB.lite;
+  I.t += rdt; const t = I.t, c = I.c;
+  if (I.skip) I.out += rdt;
+  if (t >= INTRO_DUR) I.out += rdt;
+  if (I.out >= INTRO_OUT) { endIntro(); return; }
+  const fadeIn = clamp01(t / 0.3), outA = 1 - clamp01(I.out / INTRO_OUT), A = fadeIn * outA;
+  const full = (o, x, y, w, h) => { o.setPosition(x, y); o.setWidth(w); o.setHeight(h); };
+  full(I.bg, -20, -20, UW + 40, UH + 40); I.bg.setOpacity(245 * Math.min(1, t / 0.25) * outA);
+  const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+  I.glowA.setPosition(cx - UW * 0.25, cy - UH * 0.18); I.glowA.setScaleX(UW / 256 * 1.6); I.glowA.setScaleY(UH / 256 * 0.9); I.glowA.setOpacity((50 + 40 * pulse) * A);
+  I.glowB.setPosition(cx + UW * 0.25, cy + UH * 0.2); I.glowB.setScaleX(UW / 256 * 1.5); I.glowB.setScaleY(UH / 256 * 0.8); I.glowB.setOpacity((40 + 40 * (1 - pulse)) * A);
+  const set = (o, x, y, sx, sy, a, ang) => { o.setPosition(x, y); o.setScaleX(sx); if (sy !== undefined) o.setScaleY(sy); o.setOpacity(a * A); if (ang !== undefined) o.setAngle(ang); };
+  const burst = (t0) => clamp01((t - t0) / 0.6);
+  if (c === 0) {
+    const gx = 9;
+    for (const g of I.grid) { const wave = 0.5 + 0.5 * Math.sin(t * 3 - g.k * 8);
+      if (g.v) full(g.o, g.k * UW - 1.5, 0, 3, UH); else full(g.o, 0, g.k * UH - 1.5, UW, 3);
+      g.o.setOpacity((18 + 70 * wave * wave) * A); }
+    for (const s of I.streaks) { const u = (s.ph + t * s.sp) % 1.3 - 0.15; set(s.o, -UW * 0.2 + u * UW * 1.4, s.y * UH, s.w * 1.2, 0.25, 200 * Math.sin(Math.PI * clamp01(u)), -8); }
+    const b = ease(burst(0.15)), by = cy - UH * 0.2;
+    set(I.core, cx, by, 0.9 * b * (1 + 0.08 * pulse), 0.9 * b * (1 + 0.08 * pulse), 200 * b);
+    set(I.orb, cx, by, 0.55 * b, 0.55 * b, 255 * b);
+    I.rings.forEach((o, k) => { const u = ((t * 0.8 + k / 3) % 1); set(o, cx, by, 0.2 + u * 2.4, 0.2 + u * 2.4, 200 * (1 - u) * b); });
+    if (t > 0.15 && !I.done.burst) { I.done.burst = 1; C.shake = Math.max(C.shake, 6); }
+  } else if (c === 1) {
+    for (const s of I.stars) set(s.o, s.x * UW, s.y * UH, s.s, s.s, 120 + 100 * Math.sin(t * 2 + s.ph));
+    const by = cy - UH * 0.21, b = ease(burst(0.1));
+    set(I.bhGlow, cx, by, 0.9 * b, 0.9 * b, 150 * b);
+    I.rings.forEach((o, k) => set(o, cx, by, (0.42 + k * 0.16) * b, (0.42 + k * 0.16) * b * (k === 2 ? 1 : 0.8), (190 - k * 40) * b, t * (k % 2 ? -40 : 55) + k * 60));
+    set(I.disk, cx, by, 0.5 * b, 0.5 * b, 230 * b, t * 70);
+    set(I.core, cx, by, 0.55 * b, 0.55 * b, 255 * b);
+    const sx = cx + UW * 0.33, sy = by - UH * 0.1, fl = 0.5 + 0.5 * Math.sin(t * 5);
+    set(I.starGlow, sx, sy, 0.55 + 0.08 * fl, 0.55 + 0.08 * fl, 170 * b);
+    set(I.corona, sx, sy, 0.32 + 0.04 * fl, 0.32 + 0.04 * fl, 200 * b, t * 10);
+    set(I.star, sx, sy, 0.42 * b, 0.42 * b, 255 * b);
+  } else if (c === 2) {
+    const sx = cx, sy = cy - UH * 0.24, b = ease(burst(0.05));
+    set(I.sun, sx, sy, 3.2 * b, 3.2 * b, 220 * b);
+    I.rays.forEach((o, k) => { const a = k * 30 + t * 14, r = 90; set(o, sx + Math.cos(a * Math.PI / 180) * r * 0, sy, 0.7, 1.3 * b, (70 + 50 * Math.sin(t * 2 + k)) * b, a + 180); o.setPosition(sx, sy); });
+    for (const v of I.chevs) { const u = (v.x + t * v.sp) % 1.2 - 0.1; set(v.o, u * UW, v.y * UH, v.s, v.s, 190, 90); }
+    for (const e of I.embers) { const y = 1 - ((e.y + t * e.sp) % 1.1); set(e.o, e.x * UW + Math.sin(t * 1.5 + e.ph) * 30, y * UH, e.s, e.s, 200); }
+  } else if (c === 3) {
+    for (const s of I.stars) set(s.o, s.x * UW, s.y * UH, 0.6, 0.6, 120 + 100 * Math.sin(t * 3 + s.ph));
+    for (const r of I.rocks) { const u = (r.x + t * r.sp) % 1.2 - 0.1; set(r.o, u * UW, r.y * UH, r.s, r.s, 255, r.a + t * r.rot); }
+    for (const m of I.mets) { const u = (m.ph + t * m.sp) % 1.4 - 0.2, x = m.x * UW * 1.3 - u * UW * 0.7, y = -UH * 0.1 + u * UH * 1.2;
+      set(m.o, x, y, 1.1, 0.3, 230 * Math.sin(Math.PI * clamp01(u)), 125); set(m.hd, x - 40, y + 55, 0.25, 0.25, 230 * Math.sin(Math.PI * clamp01(u))); }
+  } else if (c === 4) {
+    const b = ease(burst(0.05));
+    I.bows.forEach((o, k) => { const u = ease(clamp01((t - 0.1 - k * 0.25) / 0.9)); set(o, cx, cy - UH * 0.2 + (1 - u) * 80, (k ? 0.3 : 0.42) * (0.6 + 0.4 * u), (k ? 0.3 : 0.42) * (0.6 + 0.4 * u), (k ? 200 : 255) * u, 0); });
+    set(I.prismGlow, cx, cy - UH * 0.2 + 26, 0.45, 0.45, 110 * b);
+    const px = cx, py = cy - UH * 0.2;
+    set(I.prism, px, py + 26, 0.62 * b * (1 + 0.05 * pulse), 0.62 * b, 255 * b, Math.sin(t * 1.5) * 12);
+    set(I.inBeam, px - UW * 0.36, py, 1.1 * b, 0.3, 230 * b, 0);
+    I.beams.forEach((o, k) => { const a = -28 + k * 11, rr = 34; set(o, px + Math.cos(a * Math.PI / 180) * rr + 60, py + Math.sin(a * Math.PI / 180) * rr, 0.8 * b, 0.16, 240 * b, a); });
+    for (const r of I.rain) { const y = (r.y + t * r.sp) % 1.1 - 0.05; set(r.o, r.x * UW + y * UH * 0.2, y * UH, r.s, r.s, 190); }
+    for (const s of I.spark) set(s.o, s.x * UW, s.y * UH, 0.5, 0.5, 80 + 160 * Math.max(0, Math.sin(t * 4 + s.ph)));
+  } else {
+    const b = ease(burst(0.05));
+    I.aur.forEach(({ o, k }) => { const sway = Math.sin(t * 0.9 + k * 1.3) * UW * 0.06; set(o, cx + (k - 1.5) * UW * 0.22 + sway, cy - UH * 0.3 + Math.sin(t * 1.3 + k) * 20, UW / 768 * 0.75, UH / 320 * 0.75, (120 + 60 * Math.sin(t * 1.7 + k)) * b, Math.sin(t * 0.7 + k) * 6); });
+    I.mist.forEach(({ o, k }) => set(o, ((k / 5 + t * 0.03) % 1.2 - 0.1) * UW, UH * (0.2 + 0.15 * k), 2.2, 1.6, 50 * b));
+    for (const s of I.snow) { const y = (s.y + t * s.sp) % 1.1 - 0.05; set(s.o, s.x * UW + Math.sin(t * 1.2 + s.ph) * 25 + y * UW * 0.25, y * UH, s.s, s.s, 220, t * 40 + s.ph * 50); }
+    for (const g of I.glints) { const q = Math.max(0, Math.sin(t * 3 + g.ph)); set(g.o, g.x * UW, g.y * UH, 0.3 + 0.7 * q, 0.3 + 0.7 * q, 255 * q, 45); }
+    set(I.boost, cx, cy - UH * 0.2, 1.3 * b * (1 + 0.06 * pulse), 1.3 * b * (1 + 0.06 * pulse), 200 * b, t * 25);
+  }
+  // light sweep across the title as it lands
+  const sw = clamp01((t - 0.75) / 0.7);
+  set(I.sweep, -UW * 0.2 + sw * UW * 1.4, cy + UH * 0.07, 1.6, 6, sw > 0 && sw < 1 ? 150 * Math.sin(Math.PI * sw) : 0, 80);
+  // flash on entrance of the title
+  const fl = t > 0.55 && t < 0.95 ? 1 - (t - 0.55) / 0.4 : 0;
+  full(I.flash, -20, -20, UW + 40, UH + 40); I.flash.setOpacity(Math.max(120 * fl, I.out > 0 ? 200 * Math.sin(Math.PI * clamp01(I.out / INTRO_OUT)) * (I.skip ? 0.6 : 1) : 0) * fadeIn);
+  if (t > 0.55 && !I.done.flash) { I.done.flash = 1; C.shake = Math.max(C.shake, 5); }
+  // typography
+  const ty = cy + UH * 0.07, W1 = Math.min(UW - 50, 680);
+  const inCh = ease(clamp01((t - 0.2) / 0.5)), inT = LIB.easeBack(clamp01((t - 0.5) / 0.6)), inS = ease(clamp01((t - 1.0) / 0.5));
+  const fit = (o, maxW, base) => { o.setScale(base); const w = o.getWidth(); if (w > maxW) o.setScale(base * maxW / w); };
+  fit(I.tCh, W1, 1.0); I.tCh.setPosition(cx - I.tCh.getWidth() / 2, ty - 110 - (1 - inCh) * 40); I.tCh.setOpacity(255 * inCh * A);
+  fit(I.tTitle, W1, 1.25 * (0.7 + 0.3 * inT)); fit(I.tGlow, W1, 1.25 * (0.7 + 0.3 * inT) * 1.03);
+  I.tTitle.setPosition(cx - I.tTitle.getWidth() / 2, ty - 40); I.tTitle.setOpacity(255 * clamp01(inT) * A);
+  I.tGlow.setPosition(cx - I.tGlow.getWidth() / 2, ty - 40); I.tGlow.setOpacity((110 + 70 * pulse) * clamp01(inT) * A);
+  const lw = W1 * 0.7 * ease(clamp01((t - 0.9) / 0.6)); full(I.line, cx - lw / 2, ty + 62, lw, 3); I.line.setOpacity(220 * A);
+  fit(I.tSub, W1, 1.25); I.tSub.setPosition(cx - I.tSub.getWidth() / 2, ty + 80 + (1 - inS) * 20); I.tSub.setOpacity(240 * inS * A);
+  const sk = clamp01((t - INTRO_SKIP_AT) / 0.4) * (0.55 + 0.25 * pulse);
+  I.tSkip.setScale(0.9); I.tSkip.setPosition(cx - I.tSkip.getWidth() / 2, UH - 190); I.tSkip.setOpacity(255 * sk * A * (I.skip ? 0 : 1));
+}
+
 let G = runtimeScene.__pp;
 let st = null, L = null;
 if (!G) {
@@ -44,7 +217,13 @@ if (!G) {
     toast: mk('ToastText', 'UI', 0, 0, 45), shardIcon: mk('ShardIcon', 'UI', 0, 0, 41, true),
     lives: [0, 1, 2].map(() => mk('LifeIcon', 'UI', 0, 0, 41, false)), overTitle: mk('ToastText', 'UI', 0, 0, 160),
     panel: mk('Card', 'UI', 0, 0, 150), pShards: mk('ShardText', 'UI', 0, 0, 160), pIcon: mk('ShardIcon', 'UI', 0, 0, 160, true), pSub: mk('SubText', 'UI', 0, 0, 160),
+    timer: mk('LevelText', 'UI', 0, 0, 41), timerBg: mk('Soft', 'UI', 0, 0, 40, false), pTimeL: mk('SubText', 'UI', 0, 0, 160), pTime: mk('ToastText', 'UI', 0, 0, 160),
+    pBestL: mk('SubText', 'UI', 0, 0, 160), pBest: mk('ToastText', 'UI', 0, 0, 160), pRec: mk('ToastText', 'UI', 0, 0, 162),
+    pRecGlow: mk('Soft', 'UI', 0, 0, 161, true), pShardLbl: mk('SubText', 'UI', 0, 0, 160),
   };
+  G.ui.timer.setColor('235;250;255'); G.ui.pTimeL.setString('TIME'); G.ui.pBestL.setString('BEST'); G.ui.pShardLbl.setString('SHARDS');
+  G.ui.pTime.setColor('255;255;255'); G.ui.pBest.setColor('255;225;140'); G.ui.pRec.setString('NEW RECORD!'); G.ui.pRec.setColor('255;225;90'); G.ui.pRecGlow.setColor('255;200;70');
+  for (const k of ['timer', 'pTimeL', 'pTime', 'pBestL', 'pBest', 'pRec', 'pRecGlow', 'pShardLbl']) G.ui[k].setOpacity(0);
   G.ui.flash.setOpacity(0); G.ui.dim.setColor('2;3;10'); G.ui.dim.setOpacity(0); G.ui.clear.setOpacity(0); G.ui.toast.setOpacity(0);
   G.ui.panel.setOpacity(0); G.ui.panel.setColor('120;255;170');
   // HUD buttons (juicy, same system as the menu)
@@ -53,7 +232,9 @@ if (!G) {
   G.btnBack.scale = G.btnRestart.scale = 0.72;
   G.btnNext = C.button({ kind: 'big', label: 'NEXT', color: '120;255;170', name: 'nextLevel', pool: false, reflect: false, z: 170, onPress: () => goNext() });
   G.btnLevels = C.button({ kind: 'small', label: 'LEVELS', color: '120;240;255', name: 'levels', pool: false, z: 170, onPress: () => toSelect() });
-  G.btnNext.visible = G.btnLevels.visible = false;
+  G.btnRetry = C.button({ kind: 'small', label: 'RETRY', color: '255;200;110', name: 'retryClear', pool: false, z: 170, onPress: () => retryClear() });
+  G.btnNext.visible = G.btnLevels.visible = G.btnRetry.visible = false;
+  G.introCount = 0;
   C.buttonNav = false; C.modalKeys = true;
   // background
   C.bg(46); G.bg = C.bgT; G.neb = C.neb; G.motes = C.motes;
@@ -71,10 +252,19 @@ if (!G) {
   for (const n of ['LevelArt', 'PortalCore', 'PortalRing', 'PortalRing2', 'Shard', 'PadGlow', 'BhDisk', 'BhCore', 'BhGlow', 'BhSwirl', 'BhRange', 'PreviewOrb'])
     for (const o of runtimeScene.getObjects(n).slice()) if (!o.__pp) del(o);
   G.loadLevel = (c, n) => loadLevel(c, n);
-  loadLevel(LIB.nav.chapter || 0, LIB.nav.level || 0);
+  {
+    const c0 = LIB.nav.chapter || 0, n0 = LIB.nav.level || 0, from = LIB.nav.from;
+    const deep = LIB.qs.has('level') && !G.deepUsed; G.deepUsed = true;
+    // chapter intro: first level of a chapter, entered from level select / the menu, or via a ?level=1 deep link (?intro forces it)
+    G.wantIntro = n0 === 0 && (from !== 'game' || deep || LIB.qs.has('intro'));
+    if (LIB.qs.has('nointro')) G.wantIntro = false;
+    LIB.nav.from = 'game';
+    loadLevel(c0, n0);
+  }
   window.__pp = G; window.__PPSim = SIM; window.__ppScene = runtimeScene; window.__ppC = C; window.__PPLib = LIB;
 }
 
+function fmtTime(s) { s = Math.max(0, s || 0); const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); }
 function tag(o) { if (o) o.__pp = true; return o; }
 function inCloud(x, y, pad) {
   pad = pad || 0;
@@ -171,7 +361,10 @@ function loadLevel(c, n) {
   G.finale = !!def.finale; G.lives = G.finale ? 3 : 0; G.lifeFx = [0, 0, 0]; G.overT = 0;     // grand finale: exactly 3 lives
   G.ui.level.setString((c + 1) + '-' + (n + 1) + '   ' + (G.finale ? 'FINALE: ' : '') + def.name.toUpperCase());
   G.ui.hint.setString(def.hint || ''); G.hintA = 1;
-  G.btnNext.visible = G.btnLevels.visible = false;
+  G.btnNext.visible = G.btnLevels.visible = false; if (G.btnRetry) G.btnRetry.visible = false;
+  G.runT = 0; G.timerOn = false; G.runSaved = false; G.newRec = false;
+  if (G.intro) { for (const o of G.intro.objs) del(o); G.intro = null; }
+  if (G.wantIntro) { G.wantIntro = false; startIntro(c); } else if (G.state === 'play') G.timerOn = true;
   G.log.push('load ' + (c + 1) + '-' + (n + 1));
   for (const m of G.motes) { m.x = rand(-80, G.W + 80); m.y = rand(-80, G.H + 80); }
   ring(G.st.x, G.st.y, 0.5, [140, 240, 255]);
@@ -430,6 +623,8 @@ function laneSeg(hz, f) {
   return { x0: ox + dx * t0, y0: oy + dy * t0, x1: ox + dx * t1, y1: oy + dy * t1, len: t1 - t0 };
 }
 function restart() { G.log.push('restart'); loadLevel(G.chapter, G.level); G.flash = 0.25; }
+function retryClear() { G.log.push('clear-retry'); loadLevel(G.chapter, G.level); G.flash = 0.45; C.shake = 3;
+  if (G.finale) { G.lives = 3; G.lifeFx = [0, 0, 0]; G.ui.lives.forEach((o) => { o.setOpacity(255); o.setColor('255;255;255'); }); } }
 function retryFinale() { G.log.push('retry'); loadLevel(G.chapter, G.level); G.flash = 0.6; C.shake = 3;
   G.lives = 3; G.lifeFx = [0, 0, 0]; G.ui.lives.forEach((o) => { o.setOpacity(255); o.setColor('255;255;255'); }); }   // refill icons this frame
 function toSelect() { if (C.trans) return; LIB.nav.from = 'game'; G.log.push('to-select'); C.go('LevelSelect', 'fade', { dur: 0.45 }); }
@@ -442,6 +637,7 @@ function nextOf(c, n) {
 function goNext() {
   const nx = nextOf(G.chapter, G.level); if (!nx) { toSelect(); return; }
   G.log.push('next ' + (nx[0] + 1) + '-' + (nx[1] + 1));
+  if (nx[0] !== G.chapter && nx[1] === 0 && !LIB.qs.has('nointro')) G.wantIntro = true;    // chapter finished -> next chapter begins with its intro
   loadLevel(nx[0], nx[1]); G.flash = 0.9; C.shake = 4;
 }
 
@@ -538,6 +734,10 @@ if (!im.getAllTouchIdentifiers().length) {
 
 G.time += rdt;
 st = G.st; L = G.L;
+if (G.intro) {   // chapter intro: swallow swipes / taps / restarts; a tap after 0.8 s skips
+  for (const ac of actions) { if (ac.a === 'BACK') { toSelect(); break; } if (ac.a === 'TAP') skipIntro(); else G.log.push('intro-block ' + ac.a); }
+  actions.length = 0; introTapCheck();
+}
 // ------------------------------------------------------------------ actions
 function tryAction(a, src) {
   if (a === 'BACK') { if (G.state === 'clear') toSelect(); else toSelect(); return; }
@@ -566,7 +766,7 @@ for (const ac of actions) tryAction(ac.a, ac.src);
 if (G.bufferT > 0) G.bufferT -= rdt;
 
 // ------------------------------------------------------------------ simulation (every frame: platforms keep moving while you're stuck)
-if (G.state === 'play') {
+if (G.state === 'play' && !G.intro) {
   SIM.step(L, st, rdt);
   for (const e of st.events) handleEvent(e);
   st.events = [];
@@ -729,6 +929,18 @@ function showToast(text, dur, color) { G.ui.toast.setString(text); if (color) G.
   // pastel sky: white letters with a coloured outline stay readable over the bright clouds and rainbows
   try { G.ui.toast.setShadowColor(G.rb ? '70;20;110' : '255;60;200'); G.ui.toast.setOutlineEnabled(!!G.rb); if (G.rb) { G.ui.toast.setOutlineColor(color ? color.split(';').map((v) => Math.round(v * 0.55)).join(';') : '120;40;170'); G.ui.toast.setOutlineThickness(5); } } catch (e) {} }
 
+// ------------------------------------------------------------------ level timer (runs while playing, paused during the chapter intro, stops at the exit)
+if (G.timerOn && G.state !== 'clear' && !G.intro) G.runT += rdt;
+if (G.state === 'clear' && G.timerOn && !G.runSaved) {
+  G.timerOn = false; G.runSaved = true; G.runFinal = Math.max(0.1, Math.round(G.runT * 10) / 10);
+  const prev = LIB.getBest(G.chapter, G.level);
+  G.newRec = prev === null || G.runFinal < prev - 1e-6;
+  if (G.newRec) LIB.setBest(G.chapter, G.level, G.runFinal);
+  G.bestShown = LIB.getBest(G.chapter, G.level);
+  G.log.push('time ' + fmtTime(G.runFinal) + ' best ' + fmtTime(G.bestShown) + (G.newRec ? ' NEW RECORD' : ''));
+}
+updateIntro();
+
 // ------------------------------------------------------------------ state animations
 if (G.state === 'clear') {
   G.clearT += rdt; const t = G.clearT, P = L.exit;
@@ -738,8 +950,8 @@ if (G.state === 'clear') {
   if (t - rdt < 0.3 && t >= 0.3) { G.flash = 1; sparks(px, py, 0, 0, 30, '120;255;170', 520); ring(px, py, 1.4, [120, 255, 170]); G.shake = 6; flashLight(px, py, 400, '120;255;170', 1.4); }
   if (t - rdt < 0.85 && t >= 0.85) {    // clear panel: NEXT / LEVELS
     const nx = nextOf(G.chapter, G.level);
-    G.btnNext.visible = true; G.btnLevels.visible = true;
-    G.btnNext.born = C.time; G.btnLevels.born = C.time; G.btnNext.delay = 0.12; G.btnLevels.delay = 0.24; G.btnNext.s = G.btnLevels.s = 0;
+    G.btnNext.visible = true; G.btnLevels.visible = true; G.btnRetry.visible = true;
+    G.btnNext.born = C.time; G.btnLevels.born = C.time; G.btnRetry.born = C.time; G.btnRetry.delay = 0.2; G.btnRetry.s = 0; G.btnNext.delay = 0.12; G.btnLevels.delay = 0.24; G.btnNext.s = G.btnLevels.s = 0;
     G.btnNext.enabled = true;
     if (G.btnNext.lbl) G.btnNext.lbl.setString(nx ? (nx[0] !== G.chapter ? 'NEXT CHAPTER' : 'NEXT') : 'LEVELS');
     G.btnNext.onPress = nx ? () => goNext() : () => toSelect();
@@ -1277,12 +1489,21 @@ if (G.holes.length && !LIB.lite) {
 const UW = C.UW, UH = C.UH;
 G.flash = Math.max(0, G.flash - rdt * 2.2); G.ui.flash.setPosition(-10, -10); G.ui.flash.setWidth(UW + 20); G.ui.flash.setHeight(UH + 20); G.ui.flash.setOpacity(255 * G.flash * G.flash);
 G.btnBack.x = 48; G.btnBack.y = 48; G.btnRestart.x = UW - 48; G.btnRestart.y = 48;
-G.btnRestart.enabled = G.state !== 'clear' && G.state !== 'over';
+G.btnRestart.enabled = G.state !== 'clear' && G.state !== 'over' && !G.intro;
+G.btnBack.enabled = true;
 G.ui.level.setPosition(UW / 2 - G.ui.level.getWidth() / 2, 30);
 const got = G.shards.filter((s) => s.got).length;
 G.ui.shards.setString(G.shards.length ? (got + ' / ' + G.shards.length) : '');
 G.ui.shards.setPosition(UW / 2 - G.ui.shards.getWidth() / 2 + 12, 62);
-G.ui.shardIcon.setScale(0.3); G.ui.shardIcon.setPosition(UW / 2 - G.ui.shards.getWidth() / 2 - 8, 62 + G.ui.shards.getHeight() / 2); G.ui.shardIcon.setOpacity(G.shards.length ? 255 : 0);
+{
+  const tm = G.ui.timer, shown = G.state === 'clear' && G.runSaved ? G.runFinal : G.runT;
+  tm.setString(fmtTime(shown || 0)); tm.setScale(0.95);
+  const ty = G.finale ? (G.shards.length ? 128 : 98) : (G.shards.length ? 90 : 62);
+  tm.setPosition(UW / 2 - tm.getWidth() / 2, ty); tm.setOpacity(G.state === 'clear' && !G.runSaved ? 0 : 235);
+  tm.setColor(G.state === 'clear' ? (G.newRec ? '255;225;90' : '160;255;200') : '235;250;255');
+  const tb = G.ui.timerBg; tb.setColor(G.rb ? '60;30;110' : '2;6;20'); tb.setPosition(UW / 2, ty + tm.getHeight() / 2);
+  tb.setScaleX((tm.getWidth() + 46) / 256); tb.setScaleY((tm.getHeight() + 22) / 256); tb.setOpacity(tm.getOpacity() * 0.62);
+} G.ui.shardIcon.setPosition(UW / 2 - G.ui.shards.getWidth() / 2 - 8, 62 + G.ui.shards.getHeight() / 2); G.ui.shardIcon.setOpacity(G.shards.length ? 255 : 0);
 // off-screen exit pointer (scrolling levels): sits on the play-area edge, pointing at the portal
 {
   const ea = G.exitArrow; let show = false;
@@ -1312,12 +1533,14 @@ const pageT = (typeof performance !== 'undefined' ? performance.now() : 0) / 100
 const wmWant = pageT < 23 ? UH * (C.portrait ? 0.125 : 0.085) : 0;
 G.wmLift = wmWant > (G.wmLift || 0) ? wmWant : lerp(G.wmLift || 0, wmWant, 1 - Math.pow(0.02, rdt));     // keep clear of the "Made with GDevelop" watermark
 G.ui.hint.setOpacity((G.state === 'clear' ? 0 : 230) * G.hintA); G.ui.hint.setPosition(UW / 2 - G.ui.hint.getWidth() / 2, UH - 30 - G.ui.hint.getHeight() - G.wmLift);
-// level-clear: big text, then a panel with NEXT / LEVELS
+// level-clear: big text, then a panel with SHARDS, TIME / BEST (+ NEW RECORD) and NEXT / RETRY / LEVELS
 const cl = G.ui.clear; const ct = G.state === 'clear' ? G.clearT - 0.3 : -1;
 const overOn = G.state === 'over' && G.overT >= 0.35;
-const pOn = (G.state === 'clear' && G.clearT > 0.85) || overOn; G.panelT = pOn ? (G.panelT || 0) + rdt : 0;
+const clearOn = G.state === 'clear' && G.clearT > 0.85;
+const pOn = clearOn || overOn; G.panelT = pOn ? (G.panelT || 0) + rdt : 0;
 const pu = LIB.easeBack(clamp(G.panelT / 0.45, 0, 1));
-const pw = Math.min(UW - 60, 560), ph = 400, px = UW / 2 - pw / 2, py = UH * 0.5 - ph / 2 + (1 - pu) * 40;
+const pw = Math.min(UW - 60, 560), ph = clearOn ? 540 : 400, px = UW / 2 - pw / 2, py = UH * 0.5 - ph / 2 + (1 - pu) * 40;
+const pA = (k) => pOn ? 255 * clamp(G.panelT * 3 - k, 0, 1) : 0;
 G.ui.dim.setPosition(-10, -10); G.ui.dim.setWidth(UW + 20); G.ui.dim.setHeight(UH + 20); G.ui.dim.setOpacity(pOn ? 150 * clamp(G.panelT * 3, 0, 1) : 0);
 G.ui.panel.setColor(overOn ? '255;120;170' : '120;255;170');
 G.ui.panel.setPosition(px, py); G.ui.panel.setWidth(pw); G.ui.panel.setHeight(ph); G.ui.panel.setOpacity(pOn ? 240 * clamp(G.panelT * 4, 0, 1) : 0);
@@ -1326,13 +1549,48 @@ cl.setOpacity(ct > 0 ? 255 * Math.min(1, ct * 5) : 0);
 const ot = G.ui.overTitle; ot.setString('OUT OF LIGHT'); try { ot.setColor('255;200;220'); } catch (e) {}
 ot.setScale(1); ot.setScale(Math.min(1.5, (pw - 60) / Math.max(1, ot.getWidth()))); ot.setOpacity(overOn ? 255 * clamp(G.panelT * 3, 0, 1) : 0);
 ot.setPosition(UW / 2 - ot.getWidth() / 2, py + 40);
-cl.setPosition(UW / 2 - cl.getWidth() / 2, pOn ? py + 20 : UH * 0.42 - cl.getHeight() / 2);
-G.ui.pShards.setPosition(UW / 2 - G.ui.pShards.getWidth() / 2 + 14, py + 128); G.ui.pShards.setOpacity(pOn ? 255 * clamp(G.panelT * 3 - 0.5, 0, 1) : 0);
-G.ui.pIcon.setScale(0.36); G.ui.pIcon.setPosition(UW / 2 - G.ui.pShards.getWidth() / 2 - 10, py + 128 + G.ui.pShards.getHeight() / 2); G.ui.pIcon.setOpacity(G.ui.pShards.getOpacity());
-G.ui.pSub.setPosition(UW / 2 - G.ui.pSub.getWidth() / 2, py + 170); G.ui.pSub.setOpacity(pOn ? 210 * clamp(G.panelT * 3 - 0.7, 0, 1) : 0);
-G.btnNext.x = UW / 2; G.btnNext.y = py + ph - 140; G.btnNext.scale = Math.min(0.8, (pw - 40) / 560);
-G.btnLevels.x = UW / 2; G.btnLevels.y = py + ph - 48; G.btnLevels.scale = 0.75;
-if (overOn) G.ui.pSub.setPosition(UW / 2 - G.ui.pSub.getWidth() / 2, py + 130);
+cl.setPosition(UW / 2 - cl.getWidth() / 2, pOn ? py + 14 : UH * 0.42 - cl.getHeight() / 2);
+if (clearOn) {
+  // shards row: label + icon + count (missed shards stand out so RETRY makes sense)
+  const gotN = G.shards.filter((s) => s.got).length, has = G.shards.length > 0, missed = has && gotN < G.shards.length;
+  const lbl = G.ui.pShardLbl, ps = G.ui.pShards, ic = G.ui.pIcon;
+  lbl.setOpacity(has ? pA(0.5) * 0.85 : 0); ps.setOpacity(pA(0.5));
+  ps.setColor(missed ? '255;190;120' : '255;225;140');
+  const rowW = (has ? lbl.getWidth() + 18 : 0) + 44 + ps.getWidth(), rx = UW / 2 - rowW / 2, ry = py + 104;
+  lbl.setPosition(rx, ry + (ps.getHeight() - lbl.getHeight()) / 2 + 1);
+  ic.setScale(0.36); ic.setPosition(rx + (has ? lbl.getWidth() + 18 : 0) + 18, ry + ps.getHeight() / 2); ic.setOpacity(ps.getOpacity());
+  ps.setPosition(rx + (has ? lbl.getWidth() + 18 : 0) + 44, ry);
+  // TIME / BEST columns
+  const c1 = UW / 2 - pw * 0.22, c2 = UW / 2 + pw * 0.22, tyL = py + 150, tyV = py + 176;
+  const put = (o, x, y, a) => { o.setPosition(x - o.getWidth() / 2, y); o.setOpacity(a); };
+  G.ui.pTime.setString(fmtTime(G.runFinal || 0)); G.ui.pBest.setString(fmtTime(G.bestShown || G.runFinal || 0));
+  G.ui.pTime.setScale(1.15); G.ui.pBest.setScale(1.15);
+  put(G.ui.pTimeL, c1, tyL, pA(0.6) * 0.85); put(G.ui.pTime, c1, tyV, pA(0.6));
+  put(G.ui.pBestL, c2, tyL, pA(0.7) * 0.85); put(G.ui.pBest, c2, tyV, pA(0.7));
+  G.ui.pTime.setColor(G.newRec ? '255;240;170' : '255;255;255');
+  // NEW RECORD badge: pops in with a pulsing gold glow
+  const rec = G.ui.pRec, rg = G.ui.pRecGlow, ru = clamp((G.panelT - 0.35) / 0.4, 0, 1);
+  const rsc = G.newRec ? LIB.easeBack(ru) * (1 + 0.06 * Math.sin(G.time * 7)) : 0;
+  rec.setScale(Math.max(0.001, 1.05 * rsc)); put(rec, UW / 2, py + 224, G.newRec ? 255 * ru : 0);
+  rg.setPosition(UW / 2, py + 224 + rec.getHeight() / 2); rg.setScaleX(1.5 * Math.max(0.001, rsc)); rg.setScaleY(0.42 * Math.max(0.001, rsc));
+  rg.setOpacity(G.newRec ? (120 + 80 * (0.5 + 0.5 * Math.sin(G.time * 7))) * ru : 0);
+  G.ui.pSub.setScale(0.9); G.ui.pSub.setPosition(UW / 2 - G.ui.pSub.getWidth() / 2, py + (G.newRec ? 268 : 236)); G.ui.pSub.setOpacity(pOn ? 210 * clamp(G.panelT * 3 - 0.7, 0, 1) : 0);
+  G.btnNext.x = UW / 2; G.btnNext.y = py + ph - 206; G.btnNext.scale = Math.min(0.72, (pw - 40) / 620);
+  G.btnRetry.x = UW / 2; G.btnRetry.y = py + ph - 124; G.btnRetry.scale = 0.82;
+  G.btnLevels.x = UW / 2; G.btnLevels.y = py + ph - 52; G.btnLevels.scale = 0.72;
+  if (!G.btnLevels.visible && G.btnNext.visible) {   // last level of the game: NEXT became LEVELS, so it sits in the middle slot and LEVELS is hidden
+  }
+} else {
+  G.ui.pShardLbl.setOpacity(0); G.ui.pRec.setOpacity(0); G.ui.pRecGlow.setOpacity(0);
+  for (const k of ['pTimeL', 'pTime', 'pBestL', 'pBest']) G.ui[k].setOpacity(0);
+  G.ui.pShards.setColor('255;225;140'); G.ui.pSub.setScale(1);
+  G.ui.pShards.setPosition(UW / 2 - G.ui.pShards.getWidth() / 2 + 14, py + 128); G.ui.pShards.setOpacity(pOn ? 255 * clamp(G.panelT * 3 - 0.5, 0, 1) : 0);
+  G.ui.pIcon.setScale(0.36); G.ui.pIcon.setPosition(UW / 2 - G.ui.pShards.getWidth() / 2 - 10, py + 128 + G.ui.pShards.getHeight() / 2); G.ui.pIcon.setOpacity(G.ui.pShards.getOpacity());
+  G.ui.pSub.setPosition(UW / 2 - G.ui.pSub.getWidth() / 2, py + 170); G.ui.pSub.setOpacity(pOn ? 210 * clamp(G.panelT * 3 - 0.7, 0, 1) : 0);
+  G.btnNext.x = UW / 2; G.btnNext.y = py + ph - 140; G.btnNext.scale = Math.min(0.8, (pw - 40) / 560);
+  G.btnLevels.x = UW / 2; G.btnLevels.y = py + ph - 48; G.btnLevels.scale = 0.75;
+  if (overOn) G.ui.pSub.setPosition(UW / 2 - G.ui.pSub.getWidth() / 2, py + 130);
+}
 // finale lives: three photons pinned under the level name; a lost one pops, then stays as a dim husk
 { const ly = G.shards.length ? 106 : 74, gap = 46;
   G.ui.lives.forEach((o, k) => { const fx = G.lifeFx[k] || 0; G.lifeFx[k] = Math.max(0, fx - rdt * 1.6);
@@ -1340,9 +1598,10 @@ if (overOn) G.ui.pSub.setPosition(UW / 2 - G.ui.pSub.getWidth() / 2, py + 130);
     const alive = k < G.lives, pulse = alive ? 1 + 0.06 * Math.sin(G.time * 4 + k) : 1;
     o.setScale(0.6 * pulse * (1 + 0.9 * fx)); o.setPosition(UW / 2 + (k - 1) * gap, ly);
     o.setColor(alive ? (G.lives === 1 ? '255;200;120' : '255;255;255') : (fx > 0 ? '255;120;140' : '80;90;120')); o.setOpacity(alive ? 255 : 90 + 165 * fx); }); }
-if (G.state !== 'clear' && !(G.state === 'over' && G.overT >= 0.35)) { G.btnNext.visible = G.btnLevels.visible = false; C.buttonNav = false; C.modalKeys = true; }
+if (G.state !== 'clear' && !(G.state === 'over' && G.overT >= 0.35)) { G.btnNext.visible = G.btnLevels.visible = false; G.btnRetry.visible = false; C.buttonNav = false; C.modalKeys = true; }
 C.updateButtons(rdt);
 G.toastT = Math.max(0, (G.toastT || 0) - rdt);
 G.ui.toast.setOpacity(255 * Math.min(1, G.toastT * 3)); G.ui.toast.setPosition(UW / 2 - G.ui.toast.getWidth() / 2, UH - 92 - G.ui.hint.getHeight() - (G.wmLift || 0));
 C.updateParts(rdt);
 C.updateTrans(rdt);
+

@@ -143,7 +143,7 @@ function plan(c, n, toks) {
   for (const c of (process.env.SKIP_PLAY ? [] : chapters)) {
     for (let n = BASE[CH[c].id]; n < CH[c].levels.length; n++) {
       const def = CH[c].levels[n], id = `${c + 1}-${n + 1}`, fin = !!def.finale;
-      await load(`?unlock&ch=${c + 1}&level=${n + 1}`);
+      await load(`?unlock&ch=${c + 1}&level=${n + 1}&nointro`);
       let s = await S();
       ok(s.chapter === c && s.level === n && s.scroll && s.finale === fin && s.lives === (fin ? 3 : 0) && /FINALE/.test(s.title) === fin,
         `${id} "${def.name}" loaded: follow camera, ${fin ? 'FINALE with 3 lives' : 'normal level, no lives'} (${s.title})`);
@@ -169,7 +169,7 @@ function plan(c, n, toks) {
     const dtype = (r.deaths.find((d) => d.replace(/ \([a-z]+\)$/, '').split(' ').filter((t) => t && t !== 'w').join(' ') === (dp || []).join(' ')) || '').match(/\(([a-z]+)\)$/);
     if (!dp) { soft(false, `${id}: no single-move death found for the lives check (its hazard only kills while you wait)`); continue; }
     const P = plan(c, n, dp); const pre = P.steps.slice(0, -1), kill = P.steps[P.steps.length - 1];
-    await load(`?unlock&ch=${c + 1}&level=${n + 1}`);
+    await load(`?unlock&ch=${c + 1}&level=${n + 1}&nointro`);
     if (pre.length) await runSteps(id, pre, P);
     for (let life = 2; life >= 0; life--) {
       if (P.timed && kill.win < 0.97) await syncPhase(kill.t, P.period);
@@ -209,7 +209,7 @@ function plan(c, n, toks) {
     const dp = r.deaths.map((d) => d.replace(/ \([a-z]+\)$/, '').split(' ').filter((t) => t && t !== 'w')).filter((p) => p.filter((t) => t.endsWith('>dead')).length === 1 && p[p.length - 1].endsWith('>dead')).sort((a, b) => a.length - b.length)[0];
     if (!dp) continue;
     const P = plan(c, n, dp); const pre = P.steps.slice(0, -1), kill = P.steps[P.steps.length - 1];
-    await load(`?unlock&ch=${c + 1}&level=${n + 1}`); if (pre.length) await runSteps(`${c + 1}-${n + 1}`, pre, P);
+    await load(`?unlock&ch=${c + 1}&level=${n + 1}&nointro`); if (pre.length) await runSteps(`${c + 1}-${n + 1}`, pre, P);
     for (let k = 0; k < 4; k++) { if (P.timed && kill.win < 0.97) await syncPhase(kill.t, P.period); await act(kill.a); await sleep(40); await ts(1); await sleep(300); await settle(); }
     const s = await S();
     ok(s.state === 'play' && s.deaths >= 4 && s.lives === 0 && !s.log.includes('game-over'), `${c + 1}-${n + 1}: a normal level keeps unlimited retries (${s.deaths} deaths, still playing)`);

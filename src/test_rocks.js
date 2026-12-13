@@ -150,7 +150,7 @@ function deathPlan(c, n, type) {
   // ---------------------------------------------------------------- play every chapter-4 level
   for (let n = 0; n < Math.min(5, CH[C4].levels.length); n++) {   // original levels (longer levels: test_long.js)
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(String(n + 1))) continue;
-    await load(`?unlock&ch=4&level=${n + 1}`);
+    await load(`?unlock&ch=4&level=${n + 1}&nointro`);
     let s = await S();
     const def = CH[C4].levels[n];
     ok(s.chapter === C4 && s.level === n && s.void && s.scroll && !s.dark && !s.sun && !s.lightVisible && s.nPins > 20 &&
@@ -171,7 +171,7 @@ function deathPlan(c, n, type) {
   for (const [n, type] of [[0, 'rock'], [1, 'dust'], [2, 'hail']]) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(String(n + 1))) continue;
     const D = deathPlan(C4, n, type); if (!D) { ok(false, `4-${n + 1}: no ${type} death found`); continue; }
-    await load(`?unlock&ch=4&level=${n + 1}`);
+    await load(`?unlock&ch=4&level=${n + 1}&nointro`);
     const P = plan(C4, n);
     if (D.pre.length) await runSteps(n, D.pre, P, null, null);
     await syncPhase(D.t, P.period); const before = (await S()).log.length; await act(D.a); await sleep(40); await ts(1);
@@ -182,13 +182,13 @@ function deathPlan(c, n, type) {
     ok(nl.includes(type) && nl.some(l => l.startsWith('respawn')) && s.state === 'play' && s.mode === 'stuck', `4-${n + 1}: ${D.a} from ${D.at} into the ${type} -> ${type} death + respawn at ${s.i},${s.j} [${nl.join(' | ')}]`);
   }
   // ---------------------------------------------------------------- chapters 1-3 still render as before (regression smoke)
-  for (const [c, q, test] of [[0, '?ch=1&level=1', (s, st) => !s.scroll && !s.void && st.mean > 8], [1, '?unlock&ch=2&level=1', (s, st) => s.dark && !s.void && st.mean > 6],
-                              [2, '?unlock&ch=3&level=1', (s, st) => s.sun && s.scroll && !s.void && st.mean > 70]]) {
+  for (const [c, q, test] of [[0, '?ch=1&level=1&nointro', (s, st) => !s.scroll && !s.void && st.mean > 8], [1, '?unlock&ch=2&level=1&nointro', (s, st) => s.dark && !s.void && st.mean > 6],
+                              [2, '?unlock&ch=3&level=1&nointro', (s, st) => s.sun && s.scroll && !s.void && st.mean > 70]]) {
     await load(q); const s = await S(); const f = `${outdir}/${tag}_ch${c + 1}.png`; await pg.screenshot({ path: f }); const st = stats(f);
     ok(s.chapter === c && test(s, st), `chapter ${c + 1} still renders with its own theme (mean luma ${st.mean}, scroll ${s.scroll}, void ${s.void})`);
   }
   // lite mode on a chapter-4 level
-  await load('?lite&unlock&ch=4&level=2'); { const s = await S(); const f = `${outdir}/${tag}_lite_4-2.png`; await pg.screenshot({ path: f }); const st = stats(f);
+  await load('?lite&unlock&ch=4&level=2&nointro'); { const s = await S(); const f = `${outdir}/${tag}_lite_4-2.png`; await pg.screenshot({ path: f }); const st = stats(f);
     ok(s.void && s.chapter === C4 && st.bright > 0.002, `?lite on 4-2 renders (void ${s.void}, ${s.nPins} stars, bright ${(st.bright * 100).toFixed(2)}%)`); }
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs.slice(0, 5)));
   console.log((fails ? `${fails} FAILED` : 'ALL PASSED') + (warns ? ` (${warns} timing warnings)` : ''), tag);

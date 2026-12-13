@@ -29,6 +29,8 @@ LIB.complete = (c, l, shards, of, moves) => {
   LIB.save();
 };
 LIB.shardsIn = (c) => { let got = 0, of = 0; LIB.CHAPTERS[c].levels.forEach((lv, l) => { const n = lv.map.join('').split('*').length - 1; of += n; const d = LIB.prog.done[LIB.id(c, l)]; if (d) got += d.shards; }); return [got, of]; };
+LIB.getBest = (c, l) => { try { const v = parseFloat(localStorage.getItem('pp_best_' + (c + 1) + '_' + (l + 1))); return isFinite(v) && v > 0 ? v : null; } catch (e) { return null; } };
+LIB.setBest = (c, l, t) => { try { localStorage.setItem('pp_best_' + (c + 1) + '_' + (l + 1), String(t)); } catch (e) {} };
 LIB.nav = gdjs.__ppNav || (gdjs.__ppNav = { chapter: 0, level: 0, from: null });
 LIB.globalIndex = (c, l) => { let k = 0; for (let i = 0; i < c; i++) k += LIB.CHAPTERS[i].levels.length; return k + l; };
 

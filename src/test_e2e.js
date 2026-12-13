@@ -12,7 +12,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + ms
   await pg.emulate({ viewport: { width: VIEW[0], height: VIEW[1], deviceScaleFactor: VIEW[2], isMobile: VIEW[3], hasTouch: VIEW[3] },
     userAgent: VIEW[3] ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' : 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36' });
   const errs = []; pg.on('pageerror', e => errs.push('PAGEERR ' + e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
-  await pg.goto(url + (url.includes('?') ? '&' : '?') + 'level=1'); await sleep(4500);
+  await pg.goto(url + (url.includes('?') ? '&' : '?') + 'level=1&nointro'); await sleep(4500);
   const S = () => pg.evaluate(() => { const G = window.__pp; return { state: G.state, level: G.level, chapter: G.chapter, mode: G.st.mode, i: G.st.i, j: G.st.j, log: G.log.slice(), shards: G.shards.filter(s => s.got).length, deaths: G.deaths, panel: G.btnNext.visible && G.btnNext.s > 0.9, nextLabel: G.btnNext.lbl.getString() }; });
   const shot = (n) => pg.screenshot({ path: `${outdir}/${mode}_${n}.png` });
   const settle = async () => { for (let k = 0; k < 80; k++) { const s = await S(); if ((s.state === 'play' && s.mode === 'stuck') || s.state === 'end') { await sleep(120); return S(); } await sleep(60); } return S(); };

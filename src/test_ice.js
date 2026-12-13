@@ -133,7 +133,7 @@ function plan(c, n, toks) {
   // ---------------------------------------------------------------- play every chapter-6 level
   for (let n = 0; n < CH[C6].levels.length; n++) {   // Frozen Light v2: all 8 levels
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(String(n + 1))) continue;
-    await load(`?unlock&ch=6&level=${n + 1}`);
+    await load(`?unlock&ch=6&level=${n + 1}&nointro`);
     let s = await S();
     const def = CH[C6].levels[n], L0 = SIM.parseLevel(def);
     ok(s.chapter === C6 && s.level === n && s.ice && !s.rb && s.scroll && !s.dark && s.iceSky && s.nSnow === L0.snows.length && s.snowVis === L0.snows.length && s.nLan === 0 && s.nGlac === 0,
@@ -159,19 +159,19 @@ function plan(c, n, toks) {
   const logHas = (s, p) => s.log.some(l => l.startsWith(p));
   const play = async (seq) => { let s; for (const a of seq) { await act(a); s = await settle(); } return s || S(); };
   // 6-1: one snow block per hit, even in a thick drift; broken tile becomes open
-  await load('?unlock&ch=6&level=1');
+  await load('?unlock&ch=6&level=1&nointro');
   { let s = await play(['U']); const b1 = s.log.filter(l => l.startsWith('snowbreak')).length; const gone1 = await pg.evaluate(() => window.__pp.snowV.filter(v => v.o.getOpacity() < 1).length);
     ok(b1 === 1 && gone1 === 1, `6-1: first hit into the snow wall breaks exactly one block (${b1} breaks, ${gone1} gone), photon rests at ${s.i},${s.j}`);
     await pg.screenshot({ path: `${outdir}/${tag}_6-1_after_one_break.png` });
     const at = `${s.i},${s.j}`; s = await play(['U']); const b2 = s.log.filter(l => l.startsWith('snowbreak')).length;
     ok(b2 === 1 && `${s.i},${s.j}` !== at && s.j < 4, `6-1: the broken tile is open now - next swipe up passes through it (${at} -> ${s.i},${s.j}, total breaks ${b2})`); }
   // 6-3: two-layer snowdrift: each hit breaks one layer
-  await load('?unlock&ch=6&level=3');
+  await load('?unlock&ch=6&level=3&nointro');
   { let s = await play(['U']); const b1 = s.log.filter(l => l.startsWith('snowbreak')).length; const p1 = `${s.i},${s.j}`;
     s = await play(['U']); const b2 = s.log.filter(l => l.startsWith('snowbreak')).length;
     ok(b1 === 1 && b2 === 2, `6-3: two-layer snowdrift takes two hits, one block each (${b1} then ${b2}); after first hit at ${p1}, now ${s.i},${s.j}`); }
   // 6-2: ice chills, chilled photon clinks off snow without breaking it, and chill clears after resting off ice
-  await load('?unlock&ch=6&level=2');
+  await load('?unlock&ch=6&level=2&nointro');
   { let s = await play(['U']); const clink = logHas(s, 'clink'), br = s.log.filter(l => l.startsWith('snowbreak')).length, gone = await pg.evaluate(() => window.__pp.snowV.filter(v => v.o.getOpacity() < 1).length);
     ok(logHas(s, 'chill') && clink && br === 0 && gone === 0 && `${s.i},${s.j}` === '1,4', `6-2: crossing ice chills; chilled hit clinks off the snow, nothing breaks (breaks ${br}, gone ${gone}) at ${s.i},${s.j}`);
     await pg.screenshot({ path: `${outdir}/${tag}_6-2_clink_chilled.png` });
@@ -179,22 +179,22 @@ function plan(c, n, toks) {
     s = await play(['D', 'U']); const br2 = s.log.filter(l => l.startsWith('snowbreak')).length;
     ok(br2 === 1, `6-2: back at full speed, the snow breaks (${br2})`); }
   // 6-4: aurora thaws the chill mid-flight so the snow breaks
-  await load('?unlock&ch=6&level=4');
+  await load('?unlock&ch=6&level=4&nointro');
   { const s = await play(['U']); const L4 = s.log; const ic = L4.findIndex(l => l.startsWith('chill')), ia = L4.findIndex(l => l.startsWith('aurora')), ib = L4.findIndex(l => l.startsWith('snowbreak'));
     ok(ic >= 0 && ia > ic && ib > ia && !logHas(s, 'clink'), `6-4: ice chills, aurora boost thaws, then the snow breaks [${L4.filter(l => /^(chill|aurora|snowbreak|clink)/.test(l)).join(' | ')}]`);
     await pg.screenshot({ path: `${outdir}/${tag}_6-4_aurora.png` }); }
   // 6-8 finale: 3 lives, death costs a life, 0 lives -> OUT OF LIGHT, RETRY resets
-  await load('?unlock&ch=6&level=8');
+  await load('?unlock&ch=6&level=8&nointro');
   { let s = await S(); ok(s.finale && s.lives === 3, `6-8 finale starts with 3 lives (finale ${s.finale}, lives ${s.lives})`);
     await pg.screenshot({ path: `${outdir}/${tag}_6-8_finale_start.png` }); }
   // ---------------------------------------------------------------- chapters 1-5 still render as before (regression smoke)
-  for (const [c, q, test] of [[0, '?ch=1&level=1', (s, st) => !s.scroll && !s.ice && st.mean > 8], [1, '?unlock&ch=2&level=1', (s, st) => s.dark && !s.ice && st.mean > 6],
-                              [2, '?unlock&ch=3&level=1', (s, st) => s.sun && s.scroll && !s.ice && st.mean > 70], [3, '?unlock&ch=4&level=1', (s, st) => s.void && !s.ice && !s.iceSky && st.dark > 0.45],
-                              [4, '?unlock&ch=5&level=1', (s, st) => s.rb && !s.ice && !s.iceSky && st.mean > 110]]) {
+  for (const [c, q, test] of [[0, '?ch=1&level=1&nointro', (s, st) => !s.scroll && !s.ice && st.mean > 8], [1, '?unlock&ch=2&level=1&nointro', (s, st) => s.dark && !s.ice && st.mean > 6],
+                              [2, '?unlock&ch=3&level=1&nointro', (s, st) => s.sun && s.scroll && !s.ice && st.mean > 70], [3, '?unlock&ch=4&level=1&nointro', (s, st) => s.void && !s.ice && !s.iceSky && st.dark > 0.45],
+                              [4, '?unlock&ch=5&level=1&nointro', (s, st) => s.rb && !s.ice && !s.iceSky && st.mean > 110]]) {
     await load(q); const s = await S(); const f = `${outdir}/${tag}_ch${c + 1}.png`; await pg.screenshot({ path: f }); const st = stats(f);
     ok(s.chapter === c && test(s, st), `chapter ${c + 1} still renders with its own theme (mean luma ${st.mean}, dark ${st.dark}, ice ${s.ice})`);
   }
-  await load('?lite&unlock&ch=6&level=5'); { const s = await S(); const f = `${outdir}/${tag}_lite_6-5.png`; await pg.screenshot({ path: f }); const st = stats(f);
+  await load('?lite&unlock&ch=6&level=5&nointro'); { const s = await S(); const f = `${outdir}/${tag}_lite_6-5.png`; await pg.screenshot({ path: f }); const st = stats(f);
     ok(s.ice && s.chapter === C6 && st.bright > 0.002, `?lite on 6-5 renders (mean luma ${st.mean})`); }
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs.slice(0, 5)));
   console.log((fails ? `${fails} FAILED` : 'ALL PASSED') + (warns ? ` (${warns} warnings)` : ''), tag);

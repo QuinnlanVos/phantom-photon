@@ -88,9 +88,9 @@ function plan(c, n, toks) {
   // ---------------------------------------------------------------- play every chapter-3 level
   for (let n = 0; n < Math.min(5, CH[2].levels.length); n++) {   // original levels (longer levels: test_long.js)
     if (process.env.ONLY && !process.env.ONLY.split(",").includes(String(n + 1))) continue;
-    await load(`?unlock&ch=3&level=${n + 1}`);
+    await load(`?unlock&ch=3&level=${n + 1}&nointro`);
     let s = await S();
-    ok(s.chapter === 2 && s.level === n && s.sun && s.scroll && !s.dark && !s.lightVisible, `3-${n + 1} loaded via ?ch=3&level=${n + 1}: bright theme, follow camera, no darkness layer`);
+    ok(s.chapter === 2 && s.level === n && s.sun && s.scroll && !s.dark && !s.lightVisible, `3-${n + 1} loaded via ?ch=3&level=${n + 1}: bright theme, follow camera, no darkness layer&nointro`);
     const f = `${outdir}/${tag}_3-${n + 1}_start.png`; await pg.screenshot({ path: f }); const L0 = lum(f);
     ok(L0 > 70, `3-${n + 1} play area is bright (mean luma ${L0})`);
     const P = plan(2, n); const hud0 = s.hud; const cams = [[s.camX, s.camY]]; let hudSame = true;
@@ -113,7 +113,7 @@ function plan(c, n, toks) {
     ok(hudSame, `3-${n + 1} HUD stayed pinned while the camera moved ${JSON.stringify(hud0)}`);
   }
   // ---------------------------------------------------------------- tap while scrolled: kick off the launch pad in 3-5
-  await load('?unlock&ch=3&level=5');
+  await load('?unlock&ch=3&level=5&nointro');
   const def5 = CH[2].levels[4], L5 = SIM.parseLevel(def5);
   const route = plan(2, 4, ['R>1,16', 'R>26,16', 'U>22,7', 'L>19,7', 'D>10,22']).steps;
   for (const r of route) { await syncPhase(r.t, L5.period); await act(r.a); await sleep(60); await ts(1); await settle(); }
@@ -126,7 +126,7 @@ function plan(c, n, toks) {
   before = s.log.length; await act('U'); await sleep(200); s = await S();
   ok(s.log.slice(before).some(l => l.startsWith('reject U')), `3-5 swipe into the ceiling is rejected while scrolled [${s.log.slice(before).join(' | ')}]`);
   // ---------------------------------------------------------------- chapters 1-2 still render (no black screen) and keep the fit camera
-  for (const [c, q] of [[0, '?ch=1&level=1'], [1, '?unlock&ch=2&level=1']]) {
+  for (const [c, q] of [[0, '?ch=1&level=1&nointro'], [1, '?unlock&ch=2&level=1&nointro']]) {
     await load(q); s = await S(); const f = `${outdir}/${tag}_ch${c + 1}.png`; await pg.screenshot({ path: f }); const lu = lum(f);
     ok(s.chapter === c && !s.scroll && !s.sun && lu > (c === 0 ? 8 : 6), `chapter ${c + 1} renders with the fit camera (luma ${lu})`);
   }

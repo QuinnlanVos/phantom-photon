@@ -133,7 +133,7 @@ function plan(c, n, toks) {
   const allLog = [];
   for (let n = 0; n < Math.min(5, CH[C5].levels.length); n++) {   // original levels (longer levels: test_long.js)
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(String(n + 1))) continue;
-    await load(`?unlock&ch=5&level=${n + 1}`);
+    await load(`?unlock&ch=5&level=${n + 1}&nointro`);
     let s = await S();
     const def = CH[C5].levels[n], L0 = SIM.parseLevel(def);
     const hidden = L0.bows.filter(b => b.cloud >= 0).length;
@@ -162,17 +162,17 @@ function plan(c, n, toks) {
       const blocked = y.ok && y.st.mode === 'stuck' && Object.keys(L.gateC).some(k => { const gi = k % L.w, gj = Math.floor(k / L.w); return Math.abs(y.st.i - gi) + Math.abs(y.st.j - gj) === 1 && !y.st.color; });
       if (blocked && !found) found = { pre: a, a: b, at: `${y.st.i},${y.st.j}` }; } }
     if (found) {
-      await load('?unlock&ch=5&level=2'); await act(found.pre); await settle(); await act(found.a); const s = await settle();
+      await load('?unlock&ch=5&level=2&nointro'); await act(found.pre); await settle(); await act(found.a); const s = await settle();
       ok(s.mode === 'stuck' && `${s.i},${s.j}` === found.at && !s.color, `5-2: colourless photon sticks to the closed gate at ${s.i},${s.j} (${found.pre},${found.a})`);
     } else soft(false, '5-2: no closed-gate probe found');
   }
   // ---------------------------------------------------------------- chapters 1-4 still render as before (regression smoke)
-  for (const [c, q, test] of [[0, '?ch=1&level=1', (s, st) => !s.scroll && !s.rb && st.mean > 8], [1, '?unlock&ch=2&level=1', (s, st) => s.dark && !s.rb && st.mean > 6],
-                              [2, '?unlock&ch=3&level=1', (s, st) => s.sun && s.scroll && !s.rb && st.mean > 70], [3, '?unlock&ch=4&level=1', (s, st) => s.void && !s.rb && !s.skyVis && st.dark > 0.45]]) {
+  for (const [c, q, test] of [[0, '?ch=1&level=1&nointro', (s, st) => !s.scroll && !s.rb && st.mean > 8], [1, '?unlock&ch=2&level=1&nointro', (s, st) => s.dark && !s.rb && st.mean > 6],
+                              [2, '?unlock&ch=3&level=1&nointro', (s, st) => s.sun && s.scroll && !s.rb && st.mean > 70], [3, '?unlock&ch=4&level=1&nointro', (s, st) => s.void && !s.rb && !s.skyVis && st.dark > 0.45]]) {
     await load(q); const s = await S(); const f = `${outdir}/${tag}_ch${c + 1}.png`; await pg.screenshot({ path: f }); const st = stats(f);
     ok(s.chapter === c && test(s, st), `chapter ${c + 1} still renders with its own theme (mean luma ${st.mean}, dark ${st.dark}, rb ${s.rb})`);
   }
-  await load('?lite&unlock&ch=5&level=5'); { const s = await S(); const f = `${outdir}/${tag}_lite_5-5.png`; await pg.screenshot({ path: f }); const st = stats(f);
+  await load('?lite&unlock&ch=5&level=5&nointro'); { const s = await S(); const f = `${outdir}/${tag}_lite_5-5.png`; await pg.screenshot({ path: f }); const st = stats(f);
     ok(s.rb && s.chapter === C5 && st.mean > 110, `?lite on 5-5 renders (mean luma ${st.mean})`); }
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs.slice(0, 5)));
   console.log((fails ? `${fails} FAILED` : 'ALL PASSED') + (warns ? ` (${warns} warnings)` : ''), tag);

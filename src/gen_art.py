@@ -241,11 +241,42 @@ def level_art(n, lv, dark=False, theme=''):
     return (W // SS, H // SS)
 
 ONLY = os.environ.get('PP_ONLY')      # PP_ONLY=17,18 regenerates just those level images (fast iteration)
+# Stale-art guard: every level image records a hash of its level definition + theme + generator code (+ sprite inputs).
+# A level whose hash no longer matches (edited map, new theme art) is re-rendered even when it is not in PP_ONLY,
+# and PP_STALE=1 re-renders only the stale ones. (Chapter 6 v2 once shipped old wall art over the new collision grid.)
+import hashlib
+HASHF = os.path.join(HERE, 'level_art_hashes.json')
+try: HASHES = json.load(open(HASHF))
+except Exception: HASHES = {}
+_gh = hashlib.md5(open(os.path.abspath(__file__), 'rb').read())
+for _f in sorted(os.listdir(HERE)):
+    if _f.startswith('gen_') and _f.endswith('.py') and _f != 'gen_art.py': _gh.update(open(os.path.join(HERE, _f), 'rb').read())
+for _f in ('snow_block.png', 'slow_ice.png', 'aurora_boost.png'):
+    _p = os.path.join(OUT, _f)
+    if os.path.exists(_p): _gh.update(open(_p, 'rb').read())
+GEN_SIG = _gh.hexdigest()[:12]
+def level_sig(n, lv):
+    return hashlib.md5(json.dumps([lv, DARK[n], THEME[n], GEN_SIG], sort_keys=True).encode()).hexdigest()[:16]
+STALE_ONLY = os.environ.get('PP_STALE') == '1'
+STALE_ONLY = os.environ.get('PP_STALE') == '1'
 sizes = []
 for n, lv in enumerate(LEVELS):
-    if ONLY and str(n + 1) not in ONLY.split(','):
-        im = Image.open(os.path.join(OUT, f'level_{n + 1}.png')); sizes.append((im.width // SS, im.height // SS)); continue
+    fn = f'level_{n + 1}.png'; path = os.path.join(OUT, fn); sig = level_sig(n, lv)
+    exists = os.path.exists(path)
+    if STALE_ONLY: render = (not exists) or HASHES.get(fn) != sig
+    elif ONLY: render = str(n + 1) in ONLY.split(',')
+    else: render = True
+    if not render and exists:
+        im = Image.open(path)
+        if im.size != ((len(lv['map'][0]) * T + 2 * M) * SS, (len(lv['map']) * T + 2 * M) * SS):
+            print('re-rendering', fn, '- image size does not match the level grid'); render = True
+        else:
+            sizes.append((im.width // SS, im.height // SS))
+            if HASHES.get(fn) is None: HASHES[fn] = sig      # seed: existing image assumed current (sizes verified)
+            continue
     sizes.append(level_art(n, lv, DARK[n], THEME[n]))
+    HASHES[fn] = sig
+json.dump(HASHES, open(HASHF, 'w'), indent=0, sort_keys=True)
 
 # ------------------------------------------------------------------ background
 def bg_tile():
