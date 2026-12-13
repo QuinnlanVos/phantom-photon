@@ -91,6 +91,10 @@ gdjs.MenuCode.GDIcRestartObjects1= [];
 gdjs.MenuCode.GDIcRestartObjects2= [];
 gdjs.MenuCode.GDIcPlayObjects1= [];
 gdjs.MenuCode.GDIcPlayObjects2= [];
+gdjs.MenuCode.GDIcSoundObjects1= [];
+gdjs.MenuCode.GDIcSoundObjects2= [];
+gdjs.MenuCode.GDIcMuteObjects1= [];
+gdjs.MenuCode.GDIcMuteObjects2= [];
 gdjs.MenuCode.GDNodeFillObjects1= [];
 gdjs.MenuCode.GDNodeFillObjects2= [];
 gdjs.MenuCode.GDSoftObjects1= [];
@@ -257,7 +261,7 @@ gdjs.MenuCode.GDLightObjects1= [];
 gdjs.MenuCode.GDLightObjects2= [];
 
 
-gdjs.MenuCode.userFunc0xbc3dc0 = function GDJSInlineCode(runtimeScene) {
+gdjs.MenuCode.userFunc0xbcb5c0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // Movement simulation (src/sim.js) - shared with the Node level solver.
 const PPSim = gdjs.__PPSim || (gdjs.__PPSim = (function () {
@@ -1057,17 +1061,28 @@ LIB.ctx = function (scene) {
     b.lbl = opts.label ? C.mk(big ? 'BtnText' : 'BtnTextS', 'UI', 0, 0, z + 3) : null;
     if (b.lbl) b.lbl.setString(opts.label);
     b.ic = opts.icon ? C.mk(opts.icon, 'UI', 0, 0, z + 4, true) : null;
+    b.ic2 = opts.icon2 ? C.mk(opts.icon2, 'UI', 0, 0, z + 4, true) : null;       // alternate icon, shown while b.alt() is true (sound / muted)
     b.pool = opts.pool !== false ? C.mk('Soft', opts.poolLayer || 'Bg', 0, 0, 50, true) : null;      // the button's light spilling onto the scene
     b.refl = (big && opts.reflect !== false) ? C.mk(kind === 'round' ? 'BtnRoundGlow' : 'BtnGlow', 'UI', 0, 0, z - 1, true) : null;   // mirror reflection under it
     b.hw = kind === 'round' ? 52 : (big ? 260 : 150); b.hh = kind === 'round' ? 52 : (big ? 65 : 50);
     C.buttons.push(b); return b;
+  };
+  // HUD speaker toggle (same on every screen): mute state lives in PPSfx / localStorage 'pp_muted'
+  C.muteButton = (scale) => {
+    const b = C.button({ kind: 'round', icon: 'IcSound', icon2: 'IcMute', color: '150;200;255', delay: 0.3, name: 'mute', pool: false, noFocus: true, noClick: true, scale: scale || 0.72,
+      onPress: () => { const P = window.PPSfx; if (P) { const m = P.toggleMute(); if (!m) P.play('ui_click', { vol: 0.8 }); } } });
+    b.alt = () => { const P = window.PPSfx; return !!(P && P.muted); };
+    b.scale = scale || 0.72; return b;
   };
   C.hit = (b, x, y) => {
     const s = b.scale;
     if (b.kind === 'round') return Math.hypot(x - b.x, y - b.y) < (b.hw + 8) * s;
     return Math.abs(x - b.x) < (b.hw + 10) * s && Math.abs(y - b.y) < (b.hh + 10) * s;
   };
+  // sound helper: never throws, safe when sfx.js is missing
+  C.sfx = (name, o) => { try { const P = window.PPSfx; return P ? P.play(name, o) : false; } catch (e) { return false; } };
   C.activate = (b, src) => {
+    if (!b.noClick) C.sfx('ui_click', { vol: 0.8 });
     b.sv += 9; b.sxv -= 6; b.syv += 6; b.flare = 1; C.shake = Math.max(C.shake, b.kind === 'big' ? 7 : 4);
     const S = b.scale;
     C.burst('UI', b.x, b.y, b.kind === 'big' ? 26 : 14, b.color, b.kind === 'big' ? 620 : 420, 1.1);
@@ -1132,7 +1147,8 @@ LIB.ctx = function (scene) {
         b.lbl.setPosition(x - b.lbl.getWidth() / 2, y - b.lbl.getHeight() / 2 + 2 * sc);
         b.lbl.setOpacity(b.visible ? (b.enabled ? 255 : 120) : 0);
       }
-      if (b.ic) { b.ic.setPosition(x + (b.icDx || 0) * sc, y); b.ic.setScaleX(0.5 * sc * b.sx * (b.icS || 1)); b.ic.setScaleY(0.5 * sc * b.sy * (b.icS || 1)); b.ic.setColor(b.icColor || '255;255;255'); b.ic.setOpacity(b.visible ? (b.enabled ? 255 : 110) : 0); }
+      if (b.ic) { b.ic.setPosition(x + (b.icDx || 0) * sc, y); b.ic.setScaleX(0.5 * sc * b.sx * (b.icS || 1)); b.ic.setScaleY(0.5 * sc * b.sy * (b.icS || 1)); b.ic.setColor(b.icColor || '255;255;255'); b.ic.setOpacity(b.visible && !(b.ic2 && b.alt && b.alt()) ? (b.enabled ? 255 : 110) : 0); }
+      if (b.ic2) { b.ic2.setPosition(x + (b.icDx || 0) * sc, y); b.ic2.setScaleX(0.5 * sc * b.sx * (b.icS || 1)); b.ic2.setScaleY(0.5 * sc * b.sy * (b.icS || 1)); b.ic2.setColor(b.icColor || '255;255;255'); b.ic2.setOpacity(b.visible && b.alt && b.alt() ? (b.enabled ? 255 : 110) : 0); }
       if (b.pool) {   // light pool cast on the scene behind (world layer shares UI units in menu/select)
         const wp = C.uiToWorld ? C.uiToWorld(x, y) : [x, y];
         b.pool.setPosition(wp[0], wp[1] + (b.poolDy || 0)); b.pool.setColor(b.color);
@@ -1259,6 +1275,7 @@ if (!M) {
   M.foot.setString(done ? ('PROGRESS  ' + done + ' LEVELS CLEARED') : 'SWIPE  ·  ARROWS  ·  TAP');
   M.play = C.button({ kind: 'big', label: 'PLAY', color: '120;240;255', delay: 0.55, name: 'play', poolLayer: '',
     onPress: () => { M.leaving = 0; C.go('LevelSelect', 'zoom', { dur: 0.95 }); } });
+  M.mute = C.muteButton(0.85);
   C.defaultFocus = M.play; C.focus = M.play.id;
   window.__ppMenu = M; window.__ppC = C; window.__ppScene = runtimeScene; window.__PPLib = LIB;
   // pre-warm with a few photons already in flight
@@ -1362,6 +1379,7 @@ M.logoGlow2.setColor('255;50;200'); M.logoGlow2.setPosition(UW / 2, tB.getY() + 
 M.tag.setPosition(UW / 2 - M.tag.getWidth() / 2, tB.getY() + tB.getHeight() * 0.86); M.tag.setOpacity(200 * M.logoIn);
 // ---------------------------------------------------------------- PLAY button + footer
 M.play.x = UW / 2; M.play.y = C.portrait ? UH * 0.82 : UH * 0.84; M.play.scale = C.portrait ? 1 : 0.85;
+M.mute.scale = 0.72; M.mute.x = UW - 52; M.mute.y = 48; M.mute.enabled = true;
 C.updateButtons(dt);
 M.foot.setPosition(UW / 2 - M.foot.getWidth() / 2, M.play.y + 95 * M.play.scale); M.foot.setOpacity(150 * clamp((C.time - 1) * 2, 0, 1));
 C.updateTrans(dt);
@@ -1372,7 +1390,7 @@ gdjs.MenuCode.eventsList0 = function(runtimeScene) {
 {
 
 
-gdjs.MenuCode.userFunc0xbc3dc0(runtimeScene);
+gdjs.MenuCode.userFunc0xbcb5c0(runtimeScene);
 
 }
 
@@ -1481,6 +1499,10 @@ gdjs.MenuCode.GDIcRestartObjects1.length = 0;
 gdjs.MenuCode.GDIcRestartObjects2.length = 0;
 gdjs.MenuCode.GDIcPlayObjects1.length = 0;
 gdjs.MenuCode.GDIcPlayObjects2.length = 0;
+gdjs.MenuCode.GDIcSoundObjects1.length = 0;
+gdjs.MenuCode.GDIcSoundObjects2.length = 0;
+gdjs.MenuCode.GDIcMuteObjects1.length = 0;
+gdjs.MenuCode.GDIcMuteObjects2.length = 0;
 gdjs.MenuCode.GDNodeFillObjects1.length = 0;
 gdjs.MenuCode.GDNodeFillObjects2.length = 0;
 gdjs.MenuCode.GDSoftObjects1.length = 0;
@@ -1737,6 +1759,10 @@ gdjs.MenuCode.GDIcRestartObjects1.length = 0;
 gdjs.MenuCode.GDIcRestartObjects2.length = 0;
 gdjs.MenuCode.GDIcPlayObjects1.length = 0;
 gdjs.MenuCode.GDIcPlayObjects2.length = 0;
+gdjs.MenuCode.GDIcSoundObjects1.length = 0;
+gdjs.MenuCode.GDIcSoundObjects2.length = 0;
+gdjs.MenuCode.GDIcMuteObjects1.length = 0;
+gdjs.MenuCode.GDIcMuteObjects2.length = 0;
 gdjs.MenuCode.GDNodeFillObjects1.length = 0;
 gdjs.MenuCode.GDNodeFillObjects2.length = 0;
 gdjs.MenuCode.GDSoftObjects1.length = 0;

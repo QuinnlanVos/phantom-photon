@@ -37,3 +37,24 @@ if os.path.exists(_dp):
     s = open(p).read()
     s = re.sub(r'src="((?:code\d+|data)\.js)(?:\?v=\w+)?"', lambda m: 'src="%s?v=%s"' % (m.group(1), _v), s)
     open(p, 'w').write(s)
+
+# sound effects: ship src/sfx/*.mp3 -> <html5>/sfx/, src/sfx.js -> <html5>/sfx.js, load it before the game code with a content-hash ?v= (the same hash busts the mp3 URLs)
+import shutil
+_here = os.path.dirname(os.path.abspath(__file__)); _sd = os.path.join(_here, 'sfx')
+os.makedirs(os.path.join(_d, 'sfx'), exist_ok=True)
+_sh = hashlib.md5(open(os.path.join(_here, 'sfx.js'), 'rb').read())
+for _f in sorted(_g.glob(os.path.join(_sd, '*.mp3'))):
+    shutil.copy(_f, os.path.join(_d, 'sfx', os.path.basename(_f))); _sh.update(open(_f, 'rb').read())
+shutil.copy(os.path.join(_here, 'sfx.js'), os.path.join(_d, 'sfx.js'))
+_sv = _sh.hexdigest()[:10]
+s = open(p).read()
+s = re.sub(r'\s*<script src="sfx\.js[^"]*"[^>]*></script>', '', s)
+s = re.sub(r'(\s*)(<script src="code0\.js)', lambda m: '%s<script src="sfx.js?v=%s" crossorigin="anonymous"></script>%s%s' % (m.group(1), _sv, m.group(1), m.group(2)), s, count=1)
+open(p, 'w').write(s)
+print('sfx', len(os.listdir(os.path.join(_d, "sfx"))), 'files, v=' + _sv)
+
+# iOS/WebKit has no screen.orientation.unlock(): the engine logs a console error about it on every start. A no-op shim keeps the console clean.
+s = open(p).read()
+if 'pp-orient-shim' not in s:
+    s = s.replace('</head>', '<script id="pp-orient-shim">try{var o=window.screen&&window.screen.orientation;if(o&&typeof o.unlock!=="function")o.unlock=function(){};if(o&&typeof o.lock!=="function")o.lock=function(){return Promise.resolve()}}catch(e){}</script>\n</head>', 1)
+    open(p, 'w').write(s)

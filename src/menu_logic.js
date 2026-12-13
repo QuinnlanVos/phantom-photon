@@ -32,6 +32,7 @@ if (!M) {
   M.foot.setString(done ? ('PROGRESS  ' + done + ' LEVELS CLEARED') : 'SWIPE  ·  ARROWS  ·  TAP');
   M.play = C.button({ kind: 'big', label: 'PLAY', color: '120;240;255', delay: 0.55, name: 'play', poolLayer: '',
     onPress: () => { M.leaving = 0; C.go('LevelSelect', 'zoom', { dur: 0.95 }); } });
+  M.mute = C.muteButton(0.85);
   C.defaultFocus = M.play; C.focus = M.play.id;
   window.__ppMenu = M; window.__ppC = C; window.__ppScene = runtimeScene; window.__PPLib = LIB;
   // pre-warm with a few photons already in flight
@@ -135,6 +136,7 @@ M.logoGlow2.setColor('255;50;200'); M.logoGlow2.setPosition(UW / 2, tB.getY() + 
 M.tag.setPosition(UW / 2 - M.tag.getWidth() / 2, tB.getY() + tB.getHeight() * 0.86); M.tag.setOpacity(200 * M.logoIn);
 // ---------------------------------------------------------------- PLAY button + footer
 M.play.x = UW / 2; M.play.y = C.portrait ? UH * 0.82 : UH * 0.84; M.play.scale = C.portrait ? 1 : 0.85;
+M.mute.scale = 0.72; M.mute.x = UW - 52; M.mute.y = 48; M.mute.enabled = true;
 C.updateButtons(dt);
 M.foot.setPosition(UW / 2 - M.foot.getWidth() / 2, M.play.y + 95 * M.play.scale); M.foot.setOpacity(150 * clamp((C.time - 1) * 2, 0, 1));
 C.updateTrans(dt);

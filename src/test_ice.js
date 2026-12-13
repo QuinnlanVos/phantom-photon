@@ -59,6 +59,7 @@ function plan(c, n, toks) {
   const b = await pw[eng].launch(eng === 'chromium' ? { executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {});
   const ctx = await b.newContext({ viewport: { width: VIEW[0], height: VIEW[1] }, deviceScaleFactor: VIEW[2], isMobile: VIEW[3], hasTouch: VIEW[3],
     userAgent: VIEW[3] ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' : undefined });
+  if (process.env.AUDIO !== '1') await ctx.addInitScript(() => { try { localStorage.setItem('pp_muted', '1'); } catch (e) {} });   // gameplay tests run muted by default (AUDIO=1 to keep sound): skip audio work (software audio in headless WebKit slows the frame rate)
   const pg = await ctx.newPage();
   const errs = []; pg.on('pageerror', e => { if (!/gdevelop-app\.com|analytics/i.test(e.message)) errs.push('PAGEERR ' + e.message); });
   const W = VIEW[0], H = VIEW[1];

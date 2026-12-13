@@ -230,6 +230,7 @@ if (!G) {
   G.btnBack = C.button({ kind: 'round', icon: 'IcBack', color: '120;240;255', delay: 0.15, name: 'back', pool: false, noFocus: true, onPress: () => toSelect() });
   G.btnRestart = C.button({ kind: 'round', icon: 'IcRestart', color: '120;240;255', delay: 0.2, name: 'restart', pool: false, noFocus: true, onPress: () => { if (G.state === 'play' || G.state === 'dying') restart(); } });
   G.btnBack.scale = G.btnRestart.scale = 0.72;
+  G.btnMute = C.muteButton(0.72);
   G.btnNext = C.button({ kind: 'big', label: 'NEXT', color: '120;255;170', name: 'nextLevel', pool: false, reflect: false, z: 170, onPress: () => goNext() });
   G.btnLevels = C.button({ kind: 'small', label: 'LEVELS', color: '120;240;255', name: 'levels', pool: false, z: 170, onPress: () => toSelect() });
   G.btnRetry = C.button({ kind: 'small', label: 'RETRY', color: '255;200;110', name: 'retryClear', pool: false, z: 170, onPress: () => retryClear() });
@@ -277,6 +278,7 @@ function light(x, y, radius, color, z) {
 }
 function delLight(o) { const k = G.lights.indexOf(o); if (k >= 0) G.lights.splice(k, 1); del(o); }
 function loadLevel(c, n) {
+  try { if (window.PPSfx) window.PPSfx.resetShards(); } catch (err) {}
   for (const o of G.dyn) del(o); G.dyn = [];
   for (const p of G.parts) del(p.o); G.parts = [];
   for (const o of G.lights) del(o); G.lights = []; G.flashes = []; G.trailL = []; G.memL = [];
@@ -632,6 +634,7 @@ function snowWake(dt) {
   G.snowAcc += d; const stepL = LIB.lite ? 26 : 13;
   const ux = dx / d, uy = dy / d, px = -uy, py = ux;
   while (G.snowAcc >= stepL) { G.snowAcc -= stepL; G.sprayN++;
+    if (G.sprayN % 3 === 1) C.sfx('powder_snow', { vol: 0.5, jitter: 0.08, minGap: 260 });     // soft scuff, at most once per 260 ms
     // carved wake: soft disturbed snow behind the photon
     part('SnowPuff', x - ux * 14 + rand(-6, 6), y - uy * 14 + rand(-6, 6), { normal: true, vx: -ux * 20 + rand(-15, 15), vy: -uy * 20 + rand(-15, 15), life: rand(0.6, 1.0), s0: 0.35, s1: 0.95, drag: 2, color: '235;245;255', a0: 150, z: 24 });
     // billowing snow clouds kicked up on both sides
@@ -653,7 +656,7 @@ function updateIce3(rdt) {
       // the cracked ice shatters: shards tumble down into the dark
       for (let q = 0; q < (LIB.lite ? 6 : 12); q++) part('IceShard', cc(cv.i) + rand(-18, 18), cc(cv.j) + rand(-18, 18), { normal: true, vx: rand(-70, 70), vy: rand(-160, -40), grav: 700, life: rand(0.5, 0.9), s0: rand(0.35, 0.65), s1: 0.15, drag: 0.5, spin: rand(-400, 400), z: 22 });
       for (let q = 0; q < 4; q++) part('SnowPuff', cc(cv.i) + rand(-14, 14), cc(cv.j) + rand(-10, 10), { normal: true, vx: rand(-30, 30), vy: rand(-50, -10), life: 0.7, s0: 0.25, s1: 0.6, drag: 2, color: '210;235;255', a0: 170, z: 23 });
-      ring(cc(cv.i), cc(cv.j), 0.9, [150, 220, 255]); G.shake = Math.max(G.shake, 3); G.log.push('crack-break ' + cv.k); }
+      ring(cc(cv.i), cc(cv.j), 0.9, [150, 220, 255]); G.shake = Math.max(G.shake, 3); G.log.push('crack-break ' + cv.k); C.sfx('ice_crack', { vol: 0.95, jitter: 0.04 }); }
     if (!broken && cv.broken) { cv.broken = false; cv.h.setOpacity(0); }      // respawn / retry restored the ice
     if (cv.broken) { cv.t += rdt; cv.h.setScale(0.5 * Math.min(1, 0.9 + cv.t * 0.5)); cv.g.setOpacity(0); }
     else { cv.o.setOpacity(225 + 30 * Math.sin(G.time * 2.2 + cv.ph)); cv.g.setOpacity(55 + 30 * Math.sin(G.time * 2.2 + cv.ph)); } }
@@ -800,7 +803,7 @@ function tryAction(a, src) {
   if (a === 'TAP') {
     const d = SIM.padLaunchDir(L, st);
     if (!d) { G.bump = { d: null, t: 0, why: 'nopad' }; G.log.push('tap-nopad'); return; }
-    SIM.startFlight(st, d, true, L); G.moves++; G.log.push('kick ' + d);
+    SIM.startFlight(st, d, true, L); G.moves++; G.log.push('kick ' + d); C.sfx('swipe', { rate: 1.35, vol: 0.75, jitter: 0.06 });
     const [dx, dy] = DIRV[d]; sparks(st.x - dx * T / 2, st.y - dy * T / 2, dx, dy, 16, '255;80;210', 520); ring(st.x - dx * T / 2, st.y - dy * T / 2, 0.7, [255, 80, 210]);
     G.shake = Math.max(G.shake, 5); for (const p of G.pads) if (Math.abs(p.i - st.i) + Math.abs(p.j - st.j) <= 1) p.boost = 1;
     flashLight(st.x, st.y, 140, '200;60;170', 0.6);
@@ -809,7 +812,7 @@ function tryAction(a, src) {
   const c = SIM.checkMove(L, st, a);
   if (!c.ok) { G.bump = { d: a, t: 0, why: c.why }; G.log.push('reject ' + a + ' ' + c.why); if (c.why === 'into') G.shake = Math.max(G.shake, 1.5); return; }
   const wasRiding = !!st.ride;
-  SIM.startFlight(st, a, false, L); G.moves++; G.log.push('move ' + a + (wasRiding ? ' (from platform)' : '')); onLaunch();
+  SIM.startFlight(st, a, false, L); G.moves++; G.log.push('move ' + a + (wasRiding ? ' (from platform)' : '')); C.sfx('swipe', { rate: st.chill ? 0.78 : 1, vol: 0.85, jitter: 0.06 }); onLaunch();
   if (wasRiding) { for (const mv of G.movers) mv.flare = 1; }
 }
 function onLaunch() { G.firstMove = true; G.lastTrail = [st.x, st.y]; G.squash = -0.35; G.squashV = 0; G.lastMem = [st.x, st.y]; }
@@ -823,7 +826,41 @@ if (G.state === 'play' && !G.intro) {
   st.events = [];
   if (st.mode === 'stuck' && G.buffered && G.bufferT > 0) { const b = G.buffered; G.buffered = null; tryAction(b, 'buffer'); }
 } else { st.time = (st.time || 0) + rdt; }
+// ---- sound effects (src/sfx.js -> window.PPSfx). One place maps every sim event to a sound; all calls are safe if audio is unavailable.
+function sfxEvent(e) {
+  const P = C.sfx, W = window.PPSfx;
+  switch (e.type) {
+    case 'stick': P('wall_hit', { vol: 0.28 + 0.3 * Math.min(1, (e.impact || 0) / SIM.VMAX), jitter: 0.06, minGap: 40 }); break;
+    case 'shard': if (W) W.shard(); break;
+    case 'exit': if (W) W.clear(false); break;
+    case 'deflect': P('ice_clink', G.ice ? { rate: 1.12, vol: 0.85, jitter: 0.02 } : { rate: 1.3, vol: 0.45, jitter: 0.04 }); break;       // 45-degree mountain ricochet (Ch6) / ramp ping
+    case 'clink': P('ice_clink', { rate: 0.88, vol: 0.85, jitter: 0.02, minGap: 120 }); break;                                           // chilled photon bumps a snow block
+    case 'snowbreak': P('snow_break', { vol: 1, jitter: 0.05 }); break;
+    case 'smash': P('snow_break', { rate: 0.7, vol: 1 }); break;
+    case 'chill': P('ice_clink', { rate: 0.6, vol: 0.3, minGap: 300 }); break;
+    case 'mirror': P('prism_chime', { rate: 1.0, vol: 0.6, jitter: 0.03 }); break;                                                       // Ch5 mirrors / portals / teleporters
+    case 'prism': P('prism_chime', { rate: 1.25, vol: 0.75 }); break;
+    case 'bow': P('prism_chime', { rate: 1.5, vol: 0.5, jitter: 0.03 }); break;
+    case 'bowexit': P('prism_chime', { rate: 1.35, vol: 0.4 }); break;
+    case 'rain': P('powder_snow', { rate: 1.5, vol: 0.7 }); break;
+    case 'lantern': P('prism_chime', { rate: 0.7, vol: 0.5 }); break;
+    case 'aurora': P('prism_chime', { rate: 1.6, vol: 0.5 }); break;
+    case 'curve': P('swipe', { rate: 1.3, vol: 0.4, jitter: 0.04 }); break;                                                              // Ch3 gravity curves / boosts
+    case 'boost': P('swipe', { rate: 1.6, vol: 0.7, jitter: 0.03 }); break;
+    case 'shrink': P('ice_clink', { rate: 1.6, vol: 0.5 }); break;
+    case 'grow': P('prism_chime', { rate: 0.6, vol: 0.6 }); break;
+    case 'graze': P('wall_hit', { rate: 1.4, vol: 0.2, jitter: 0.05, minGap: 120 }); break;
+    case 'swallow': case 'lost': P('hazard_hit', { rate: 0.7, vol: 1 }); break;
+    case 'burn': P('hazard_hit', { rate: 1.0, vol: 1 }); break;                                                                          // star
+    case 'rock': P('hazard_hit', { rate: 1.1, vol: 1, jitter: 0.04 }); break;                                                            // asteroid
+    case 'crush': P('hazard_hit', { rate: 0.8, vol: 1 }); break;
+    case 'dust': P('hazard_hit', { rate: 0.85, vol: 0.9 }); break;
+    case 'hail': P('hazard_hit', { rate: 1.2, vol: 0.9 }); break;
+    case 'crevasse': P('hazard_hit', { rate: 0.9, vol: 1 }); break;
+  }
+}
 function handleEvent(e) {
+  try { sfxEvent(e); } catch (err) {}
   if (e.type === 'stick') {
     const [dx, dy] = e.side ? DIRV[e.side] : [0, 0];
     const k = Math.min(1, e.impact / SIM.VMAX);
@@ -934,7 +971,7 @@ function handleEvent(e) {
     sparks(e.x, e.y, 0, 0, 16, '255;215;90', 300); ring(e.x, e.y, 0.6, [255, 215, 90]); G.log.push('shard ' + e.k);
     if (s.light) { delLight(s.light); s.light = null; } flashLight(e.x, e.y, 120, '255;200;90', 0.6);
   } else if (e.type === 'exit') {
-    G.state = 'clear'; G.clearT = 0; G.log.push('exit'); G.exitFrom = [st.x, st.y];
+    G.state = 'clear'; G.clearT = 0; G.exitAt = Date.now(); G.log.push('exit'); G.exitFrom = [st.x, st.y];
     const got = G.shards.filter((s) => s.got).length;
     LIB.complete(G.chapter, G.level, got, G.shards.length, G.moves); G.saved = true;
     G.log.push('saved ' + LIB.id(G.chapter, G.level) + ' ' + got + '/' + G.shards.length);
@@ -996,6 +1033,7 @@ if (G.state === 'clear' && G.timerOn && !G.runSaved) {
   G.newRec = prev === null || G.runFinal < prev - 1e-6;
   if (G.newRec) LIB.setBest(G.chapter, G.level, G.runFinal);
   G.bestShown = LIB.getBest(G.chapter, G.level);
+  if (G.newRec) setTimeout(() => C.sfx('record', { vol: 0.85 }), Math.max(0, 220 - (Date.now() - (G.exitAt || 0))));     // NEW RECORD sting ~220 ms after the clear fanfare
   G.log.push('time ' + fmtTime(G.runFinal) + ' best ' + fmtTime(G.bestShown) + (G.newRec ? ' NEW RECORD' : ''));
 }
 updateIntro();
@@ -1552,6 +1590,7 @@ G.flash = Math.max(0, G.flash - rdt * 2.2); G.ui.flash.setPosition(-10, -10); G.
 G.btnBack.x = 48; G.btnBack.y = 48; G.btnRestart.x = UW - 48; G.btnRestart.y = 48;
 G.btnRestart.enabled = G.state !== 'clear' && G.state !== 'over' && !G.intro;
 G.btnBack.enabled = true;
+G.btnMute.x = UW - 48 - 96; G.btnMute.y = 48; G.btnMute.enabled = true;     // speaker toggle: left of RESTART, clear of the centred timer / level label
 G.ui.level.setPosition(UW / 2 - G.ui.level.getWidth() / 2, 30);
 const got = G.shards.filter((s) => s.got).length;
 G.ui.shards.setString(G.shards.length ? (got + ' / ' + G.shards.length) : '');

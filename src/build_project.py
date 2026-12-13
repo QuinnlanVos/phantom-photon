@@ -66,6 +66,7 @@ objects = [
     one("BtnRound", "btn_round.png"), one("BtnRoundGlow", "btn_round_glow.png"),
     one("IcBack", "ic_back.png"), one("IcLeft", "ic_left.png"), one("IcRight", "ic_right.png"), one("IcLock", "ic_lock.png"),
     one("IcCheck", "ic_check.png"), one("IcRestart", "ic_restart.png"), one("IcPlay", "ic_play.png"),
+    one("IcSound", "ic_sound.png"), one("IcMute", "ic_mute.png"),
     one("NodeFill", "node_fill.png"), one("Soft", "soft.png"), one("SparkW", "spark_w.png"), one("RingW", "ring_w.png"), one("TrailW", "trail_w.png"),
     {"assetStoreId": "", "name": "Card", "type": "PanelSpriteObject::PanelSprite", "variables": [], "effects": [], "behaviors": [],
      "texture": "card_frame.png", "width": 400, "height": 400, "leftMargin": 44, "rightMargin": 44, "topMargin": 44, "bottomMargin": 44, "tiled": False},

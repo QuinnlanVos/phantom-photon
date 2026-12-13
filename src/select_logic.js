@@ -31,6 +31,7 @@ if (!S) {
   for (let k = 0; k < 5; k++) { const o = C.mk('BgCloud', 'Bg', 0, 0, 0, false); o.setOpacity(0); S.rbClouds.push({ o, u: Math.random(), v: rand(0.08, 0.92), s: rand(0.45, 0.8), sp: rand(8, 20) }); }
   C.buttonNav = false; C.modalKeys = true;      // this scene drives keyboard focus itself
   S.head = C.mk('HeadText', 'UI', 0, 0, 80); S.head.setString('SELECT LEVEL');
+  S.mute = C.muteButton(0.85);
   S.back = C.button({ kind: 'round', icon: 'IcBack', color: '120;240;255', delay: 0.1, name: 'back', pool: false, onPress: () => C.go('Menu', 'fade', { dur: 0.45 }) });
   S.left = C.button({ kind: 'round', icon: 'IcLeft', color: '150;200;255', delay: 0.2, name: 'prev', pool: false, onPress: () => switchTo(S.cur - 1, 'arrow') });
   S.right = C.button({ kind: 'round', icon: 'IcRight', color: '150;200;255', delay: 0.25, name: 'next', pool: false, onPress: () => switchTo(S.cur + 1, 'arrow') });
@@ -71,7 +72,7 @@ if (!S) {
 function showToast(t, color) { S.toast.setString(t); S.toast.setColor(color || '255;140;220'); S.toastT = 1.6; }
 function switchTo(c, src) {
   if (c < 0 || c >= CH.length) { S.wig = 1; C.shake = Math.max(C.shake, 3); return; }
-  if (c !== S.cur) { S.cur = c; C.log.push('chapter ' + (c + 1) + ' ' + (src || '')); for (const b of S.cards[c].nodes) { b.sv += 6; b.flare = 0.6; } C.shake = Math.max(C.shake, 2.5);
+  if (c !== S.cur) { if (src === 'swipe' || src === 'key') C.sfx('ui_click', { vol: 0.55, rate: 1.15 }); S.cur = c; C.log.push('chapter ' + (c + 1) + ' ' + (src || '')); for (const b of S.cards[c].nodes) { b.sv += 6; b.flare = 0.6; } C.shake = Math.max(C.shake, 2.5);
     const nodes = S.cards[c].nodes; S.focusNode = nodes.find((b) => b.open && !b.done) || nodes[0];
     if (!LIB.chapterUnlocked(c)) showToast('LOCKED', '200;180;255'); }
 }
@@ -126,7 +127,7 @@ const cardW = C.portrait ? Math.min(UW - 60, 640) : Math.min(UW - 300, 1000);
 const cardH = C.portrait ? Math.min(UH - 330, 900) : Math.min(UH - 190, 560);
 const spacing = cardW + 90, cy = C.portrait ? UH * 0.5 + 10 : UH * 0.5 + 30;
 S.head.setPosition(UW / 2 - S.head.getWidth() / 2, C.portrait ? 64 : 26);
-S.back.x = 58; S.back.y = C.portrait ? 92 : 50;
+S.back.x = 58; S.back.y = C.portrait ? 92 : 50; S.mute.x = UW - 58; S.mute.y = S.back.y; S.mute.enabled = true;
 if (C.portrait) { S.left.x = UW / 2 - 150; S.right.x = UW / 2 + 150; S.left.y = S.right.y = Math.min(UH - 70, cy + cardH / 2 + 80); }
 else { S.left.x = UW / 2 - cardW / 2 - 75; S.right.x = UW / 2 + cardW / 2 + 75; S.left.y = S.right.y = cy; }
 S.left.enabled = S.cur > 0; S.right.enabled = S.cur < CH.length - 1;
